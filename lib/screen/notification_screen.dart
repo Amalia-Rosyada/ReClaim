@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
-import 'splash_screen.dart';
+import '../theme/app_theme.dart';
+import '../widgets/reclaim_widgets.dart';
 
 class NotificationScreen extends StatelessWidget {
   const NotificationScreen({super.key});
@@ -11,110 +12,71 @@ class NotificationScreen extends StatelessWidget {
 
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-
       appBar: AppBar(
-        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-        foregroundColor: colorScheme.onSurface,
-        elevation: 0,
-        scrolledUnderElevation: 0,
         automaticallyImplyLeading: false,
+        titleSpacing: 20,
         title: Text(
           'Notifikasi',
           style: TextStyle(
             color: colorScheme.onSurface,
             fontSize: 23,
-            fontWeight: FontWeight.bold,
+            fontWeight: FontWeight.w800,
+            letterSpacing: -0.4,
           ),
         ),
       ),
-
       body: SafeArea(
         child: ListView(
-          padding: const EdgeInsets.all(24),
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
           children: [
-            Text(
-              'Notifikasi Terbaru',
-              style: TextStyle(
-                color: colorScheme.onSurface,
-                fontSize: 19,
-                fontWeight: FontWeight.bold,
-              ),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  'Notifikasi Terbaru',
+                  style: TextStyle(
+                    color: colorScheme.onSurface,
+                    fontSize: 17.5,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.3,
+                  ),
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppColors.primaryBlue.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: const Text(
+                    '1 Baru',
+                    style: TextStyle(
+                      color: AppColors.primaryBlue,
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ],
             ),
-
-            const SizedBox(height: 12),
-
+            const SizedBox(height: 14),
             _notificationCard(
               context: context,
-              icon: Icons.info_outline,
+              icon: Icons.campaign_rounded,
               title: 'Selamat datang di ReClaim',
               message:
-                  'Gunakan ReClaim untuk melaporkan dan mencari barang hilang.',
+                  'Gunakan ReClaim untuk melaporkan dan mencari barang hilang atau ditemukan di sekitar Anda.',
               time: 'Hari ini',
+              isUnread: true,
             ),
           ],
         ),
       ),
-
-      bottomNavigationBar: BottomNavigationBar(
-        currentIndex: 3,
-        type: BottomNavigationBarType.fixed,
-        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-        selectedItemColor: primaryBlue,
-        unselectedItemColor: colorScheme.onSurfaceVariant,
-        elevation: 10,
-
-        onTap: (index) {
-          switch (index) {
-            case 0:
-              Navigator.pushReplacementNamed(context, '/home');
-              break;
-
-            case 1:
-              Navigator.pushReplacementNamed(context, '/search');
-              break;
-
-            case 2:
-              Navigator.pushNamed(context, '/add-report');
-              break;
-
-            case 3:
-              break;
-
-            case 4:
-              Navigator.pushReplacementNamed(context, '/profile');
-              break;
-          }
-        },
-
-        items: const [
-          BottomNavigationBarItem(
-            icon: Icon(Icons.home_rounded),
-            label: 'Beranda',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.search_rounded),
-            label: 'Pencarian',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.add_circle_outline_rounded),
-            label: 'Tambah',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.notifications_rounded),
-            label: 'Notifikasi',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.person_outline_rounded),
-            label: 'Profil',
-          ),
-        ],
-      ),
+      bottomNavigationBar: const ReClaimBottomNav(currentIndex: 3),
     );
   }
-
-  // ============================================================
-  // KARTU NOTIFIKASI
-  // ============================================================
 
   Widget _notificationCard({
     required BuildContext context,
@@ -122,66 +84,90 @@ class NotificationScreen extends StatelessWidget {
     required String title,
     required String message,
     required String time,
+    bool isUnread = false,
   }) {
     final colorScheme = Theme.of(context).colorScheme;
 
     return Container(
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: colorScheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(18),
+      decoration: modernCardDecoration(
+        context,
+        radius: 20,
+        borderColor: isUnread
+            ? AppColors.primaryBlue.withValues(alpha: 0.35)
+            : null,
       ),
-
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Container(
-            width: 45,
-            height: 45,
+            width: 46,
+            height: 46,
             decoration: BoxDecoration(
-              color: colorScheme.surface,
-              shape: BoxShape.circle,
+              gradient: AppColors.primaryGradient,
+              borderRadius: BorderRadius.circular(14),
             ),
-            child: const Icon(
-              Icons.info_outline,
-              color: primaryBlue,
+            child: Icon(
+              icon,
+              color: Colors.white,
+              size: 22,
             ),
           ),
-
-          const SizedBox(width: 13),
-
+          const SizedBox(width: 14),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  title,
-                  style: TextStyle(
-                    color: colorScheme.onSurface,
-                    fontSize: 14,
-                    fontWeight: FontWeight.bold,
-                  ),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        title,
+                        style: TextStyle(
+                          color: colorScheme.onSurface,
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    if (isUnread)
+                      Container(
+                        width: 8,
+                        height: 8,
+                        decoration: const BoxDecoration(
+                          color: AppColors.primaryBlue,
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                  ],
                 ),
-
                 const SizedBox(height: 5),
-
                 Text(
                   message,
                   style: TextStyle(
                     color: colorScheme.onSurfaceVariant,
-                    fontSize: 12,
-                    height: 1.4,
+                    fontSize: 13,
+                    height: 1.45,
                   ),
                 ),
-
-                const SizedBox(height: 7),
-
-                Text(
-                  time,
-                  style: TextStyle(
-                    color: colorScheme.onSurfaceVariant,
-                    fontSize: 10,
-                  ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Icon(
+                      Icons.schedule_rounded,
+                      size: 13,
+                      color: colorScheme.onSurfaceVariant,
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      time,
+                      style: TextStyle(
+                        color: colorScheme.onSurfaceVariant,
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),

@@ -1,14 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'splash_screen.dart';
+import '../theme/app_theme.dart';
+import '../widgets/reclaim_widgets.dart';
 
 class ProfileDetailScreen extends StatefulWidget {
   const ProfileDetailScreen({super.key});
 
   @override
-  State<ProfileDetailScreen> createState() =>
-      _ProfileDetailScreenState();
+  State<ProfileDetailScreen> createState() => _ProfileDetailScreenState();
 }
 
 class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
@@ -24,10 +24,6 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
     _loadProfile();
   }
 
-  // ============================================================
-  // MEMUAT DATA PROFIL
-  // ============================================================
-
   Future<void> _loadProfile() async {
     final prefs = await SharedPreferences.getInstance();
 
@@ -41,10 +37,6 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
       _email = prefs.getString('user_email') ?? '';
     });
   }
-
-  // ============================================================
-  // MENYIMPAN DATA PROFIL
-  // ============================================================
 
   Future<void> _saveProfile(String key, String value) async {
     final prefs = await SharedPreferences.getInstance();
@@ -61,50 +53,53 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
     );
   }
 
-  // ============================================================
-  // MENGUBAH DATA TEKS
-  // ============================================================
-
   Future<void> _editText({
     required String title,
     required String key,
     required String currentValue,
     TextInputType keyboardType = TextInputType.text,
   }) async {
-    final controller = TextEditingController(
-      text: currentValue,
-    );
+    final controller = TextEditingController(text: currentValue);
 
     final value = await showDialog<String>(
       context: context,
       builder: (dialogContext) {
         return AlertDialog(
-          title: Text('Ubah $title'),
+          title: Text(
+            'Ubah $title',
+            style: const TextStyle(fontWeight: FontWeight.w700),
+          ),
           content: TextField(
             controller: controller,
             keyboardType: keyboardType,
+            autofocus: true,
             style: TextStyle(
               color: Theme.of(dialogContext).colorScheme.onSurface,
             ),
             decoration: InputDecoration(
               labelText: title,
-              border: const OutlineInputBorder(),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(14),
+              ),
             ),
           ),
           actions: [
             TextButton(
-              onPressed: () {
-                Navigator.pop(dialogContext);
-              },
+              onPressed: () => Navigator.pop(dialogContext),
               child: const Text('Batal'),
             ),
             ElevatedButton(
-              onPressed: () {
-                Navigator.pop(
-                  dialogContext,
-                  controller.text.trim(),
-                );
-              },
+              onPressed: () => Navigator.pop(
+                dialogContext,
+                controller.text.trim(),
+              ),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.primaryBlue,
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
               child: const Text('Simpan'),
             ),
           ],
@@ -119,28 +114,41 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
     await _saveProfile(key, value);
   }
 
-  // ============================================================
-  // MENGUBAH JENIS KELAMIN
-  // ============================================================
-
   Future<void> _editGender() async {
     final selectedGender = await showDialog<String>(
       context: context,
       builder: (dialogContext) {
         return SimpleDialog(
-          title: const Text('Pilih Jenis Kelamin'),
+          title: const Text(
+            'Pilih Jenis Kelamin',
+            style: TextStyle(fontWeight: FontWeight.w700),
+          ),
           children: [
             SimpleDialogOption(
-              onPressed: () {
-                Navigator.pop(dialogContext, 'Laki-laki');
-              },
-              child: const Text('Laki-laki'),
+              onPressed: () => Navigator.pop(dialogContext, 'Laki-laki'),
+              child: const Padding(
+                padding: EdgeInsets.symmetric(vertical: 6),
+                child: Row(
+                  children: [
+                    Icon(Icons.male_rounded, color: AppColors.primaryBlue),
+                    SizedBox(width: 12),
+                    Text('Laki-laki', style: TextStyle(fontSize: 15)),
+                  ],
+                ),
+              ),
             ),
             SimpleDialogOption(
-              onPressed: () {
-                Navigator.pop(dialogContext, 'Perempuan');
-              },
-              child: const Text('Perempuan'),
+              onPressed: () => Navigator.pop(dialogContext, 'Perempuan'),
+              child: const Padding(
+                padding: EdgeInsets.symmetric(vertical: 6),
+                child: Row(
+                  children: [
+                    Icon(Icons.female_rounded, color: Color(0xFFEC4899)),
+                    SizedBox(width: 12),
+                    Text('Perempuan', style: TextStyle(fontSize: 15)),
+                  ],
+                ),
+              ),
             ),
           ],
         );
@@ -152,14 +160,27 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
     await _saveProfile('user_gender', selectedGender);
   }
 
-  // ============================================================
-  // MENGUBAH TANGGAL LAHIR
-  // ============================================================
+  DateTime _parseInitialBirthDate() {
+    final parts = _birthDate.split('/');
+    if (parts.length == 3) {
+      final day = int.tryParse(parts[0]);
+      final month = int.tryParse(parts[1]);
+      final year = int.tryParse(parts[2]);
+      if (day != null && month != null && year != null) {
+        final parsed = DateTime(year, month, day);
+        if (!parsed.isAfter(DateTime.now()) &&
+            !parsed.isBefore(DateTime(1950))) {
+          return parsed;
+        }
+      }
+    }
+    return DateTime(2005, 1, 1);
+  }
 
   Future<void> _editBirthDate() async {
     final selectedDate = await showDatePicker(
       context: context,
-      initialDate: DateTime(2005, 1, 1),
+      initialDate: _parseInitialBirthDate(),
       firstDate: DateTime(1950),
       lastDate: DateTime.now(),
     );
@@ -174,55 +195,47 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
     await _saveProfile('user_birthdate', formattedDate);
   }
 
-  // ============================================================
-  // HAPUS PROFIL
-  // ============================================================
-
   Future<void> _deleteProfile() async {
-    // Memeriksa apakah ada data profil yang sudah diisi.
     final hasProfileData = _phone.trim().isNotEmpty ||
         _name.trim().isNotEmpty ||
         _gender.trim().isNotEmpty ||
         _birthDate.trim().isNotEmpty ||
         _email.trim().isNotEmpty;
 
-    // Jika semua data masih kosong, penghapusan tidak dilakukan.
     if (!hasProfileData) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text(
-            'Belum ada data profil yang dapat dihapus.',
-          ),
+          content: Text('Belum ada data profil yang dapat dihapus.'),
         ),
       );
       return;
     }
 
-    // Dialog konfirmasi penghapusan.
     final confirm = await showDialog<bool>(
       context: context,
       builder: (dialogContext) {
         return AlertDialog(
-          title: const Text('Hapus Profil'),
+          title: const Text(
+            'Hapus Profil',
+            style: TextStyle(fontWeight: FontWeight.w700),
+          ),
           content: const Text(
-            'Apakah kamu yakin ingin menghapus seluruh '
-            'data profil yang telah diisi?',
+            'Apakah kamu yakin ingin menghapus seluruh data profil yang telah diisi?',
           ),
           actions: [
             TextButton(
-              onPressed: () {
-                Navigator.pop(dialogContext, false);
-              },
+              onPressed: () => Navigator.pop(dialogContext, false),
               child: const Text('Batal'),
             ),
             ElevatedButton(
               style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.red,
+                backgroundColor: AppColors.lostAccent,
                 foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
               ),
-              onPressed: () {
-                Navigator.pop(dialogContext, true);
-              },
+              onPressed: () => Navigator.pop(dialogContext, true),
               child: const Text('Hapus'),
             ),
           ],
@@ -232,7 +245,6 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
 
     if (confirm != true) return;
 
-    // Menghapus data profil saja.
     final prefs = await SharedPreferences.getInstance();
 
     await prefs.remove('user_name');
@@ -241,7 +253,6 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
     await prefs.remove('user_gender');
     await prefs.remove('user_birthdate');
 
-    // Memuat ulang tampilan setelah data dihapus.
     await _loadProfile();
 
     if (!mounted) return;
@@ -253,19 +264,9 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
     );
   }
 
-  // ============================================================
-  // FORMAT DATA KOSONG
-  // ============================================================
-
   String _displayValue(String value) {
-    return value.trim().isEmpty
-        ? 'Data belum diisi'
-        : value;
+    return value.trim().isEmpty ? 'Data belum diisi' : value;
   }
-
-  // ============================================================
-  // BUILD
-  // ============================================================
 
   @override
   Widget build(BuildContext context) {
@@ -273,127 +274,219 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
 
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-
       appBar: AppBar(
-        backgroundColor: colorScheme.surface,
-        elevation: 0,
-        leading: IconButton(
-          icon: Icon(
-            Icons.arrow_back_ios_new_rounded,
-            color: colorScheme.onSurface,
-          ),
-          onPressed: () {
-            Navigator.pop(context);
-          },
-        ),
+        leading: const ModernBackButton(),
+        centerTitle: true,
         title: Text(
           'Detail Profil',
           style: TextStyle(
             color: colorScheme.onSurface,
-            fontSize: 21,
-            fontWeight: FontWeight.bold,
+            fontSize: 19,
+            fontWeight: FontWeight.w800,
+            letterSpacing: -0.3,
           ),
         ),
       ),
-
       body: SafeArea(
         child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
           child: Column(
             children: [
-              const SizedBox(height: 8),
-
-              // NOMOR TELEPON
-              _profileItem(
-                context: context,
-                icon: Icons.phone_outlined,
-                title: 'Nomor telepon',
-                value: _displayValue(_phone),
-                onTap: () {
-                  _editText(
-                    title: 'Nomor telepon',
-                    key: 'user_phone',
-                    currentValue: _phone,
-                    keyboardType: TextInputType.phone,
-                  );
-                },
-              ),
-
-              // NAMA LENGKAP
-              _profileItem(
-                context: context,
-                icon: Icons.person_outline_rounded,
-                title: 'Nama lengkap',
-                value: _displayValue(_name),
-                onTap: () {
-                  _editText(
-                    title: 'Nama lengkap',
-                    key: 'user_name',
-                    currentValue: _name,
-                  );
-                },
-              ),
-
-              // JENIS KELAMIN
-              _profileItem(
-                context: context,
-                icon: Icons.wc_outlined,
-                title: 'Jenis kelamin',
-                value: _displayValue(_gender),
-                onTap: _editGender,
-              ),
-
-              // TANGGAL LAHIR
-              _profileItem(
-                context: context,
-                icon: Icons.calendar_month_outlined,
-                title: 'Tanggal lahir',
-                value: _displayValue(_birthDate),
-                onTap: _editBirthDate,
-              ),
-
-              // EMAIL
-              _profileItem(
-                context: context,
-                icon: Icons.mail_outline_rounded,
-                title: 'Email',
-                value: _displayValue(_email),
-                onTap: () {
-                  _editText(
-                    title: 'Email',
-                    key: 'user_email',
-                    currentValue: _email,
-                    keyboardType: TextInputType.emailAddress,
-                  );
-                },
-              ),
-
-              const SizedBox(height: 12),
-
-              // HAPUS PROFIL
-              InkWell(
-                onTap: _deleteProfile,
-                child: const Padding(
-                  padding: EdgeInsets.symmetric(
-                    horizontal: 28,
-                    vertical: 20,
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(
-                        Icons.delete_outline_rounded,
-                        color: Colors.red,
-                        size: 30,
+              // AVATAR HEADER
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(20),
+                decoration: modernCardDecoration(context, radius: 22),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 62,
+                      height: 62,
+                      decoration: const BoxDecoration(
+                        gradient: AppColors.primaryGradient,
+                        shape: BoxShape.circle,
                       ),
-                      SizedBox(width: 24),
-                      Text(
-                        'Hapus profil',
-                        style: TextStyle(
-                          color: Colors.red,
-                          fontSize: 17,
-                          fontWeight: FontWeight.w500,
+                      child: const Icon(
+                        Icons.person_rounded,
+                        size: 34,
+                        color: Colors.white,
+                      ),
+                    ),
+                    const SizedBox(width: 16),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            _name.trim().isEmpty ? 'Pengguna' : _name,
+                            style: TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w800,
+                              color: colorScheme.onSurface,
+                            ),
+                          ),
+                          const SizedBox(height: 3),
+                          Text(
+                            _email.trim().isEmpty
+                                ? 'Ketuk baris di bawah untuk melengkapi'
+                                : _email,
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+
+              const SizedBox(height: 18),
+
+              // GROUPED PROFILE ITEMS
+              Container(
+                decoration: modernCardDecoration(context, radius: 22),
+                child: Column(
+                  children: [
+                    _profileItem(
+                      context: context,
+                      icon: Icons.person_outline_rounded,
+                      accent: AppColors.primaryBlue,
+                      title: 'Nama lengkap',
+                      value: _displayValue(_name),
+                      isEmpty: _name.trim().isEmpty,
+                      onTap: () {
+                        _editText(
+                          title: 'Nama lengkap',
+                          key: 'user_name',
+                          currentValue: _name,
+                        );
+                      },
+                    ),
+                    Divider(
+                      height: 1,
+                      indent: 72,
+                      color: colorScheme.outlineVariant,
+                    ),
+                    _profileItem(
+                      context: context,
+                      icon: Icons.mail_outline_rounded,
+                      accent: const Color(0xFF8B5CF6),
+                      title: 'Email',
+                      value: _displayValue(_email),
+                      isEmpty: _email.trim().isEmpty,
+                      onTap: () {
+                        _editText(
+                          title: 'Email',
+                          key: 'user_email',
+                          currentValue: _email,
+                          keyboardType: TextInputType.emailAddress,
+                        );
+                      },
+                    ),
+                    Divider(
+                      height: 1,
+                      indent: 72,
+                      color: colorScheme.outlineVariant,
+                    ),
+                    _profileItem(
+                      context: context,
+                      icon: Icons.phone_outlined,
+                      accent: AppColors.foundAccent,
+                      title: 'Nomor telepon',
+                      value: _displayValue(_phone),
+                      isEmpty: _phone.trim().isEmpty,
+                      onTap: () {
+                        _editText(
+                          title: 'Nomor telepon',
+                          key: 'user_phone',
+                          currentValue: _phone,
+                          keyboardType: TextInputType.phone,
+                        );
+                      },
+                    ),
+                    Divider(
+                      height: 1,
+                      indent: 72,
+                      color: colorScheme.outlineVariant,
+                    ),
+                    _profileItem(
+                      context: context,
+                      icon: Icons.wc_outlined,
+                      accent: AppColors.pendingAccent,
+                      title: 'Jenis kelamin',
+                      value: _displayValue(_gender),
+                      isEmpty: _gender.trim().isEmpty,
+                      onTap: _editGender,
+                    ),
+                    Divider(
+                      height: 1,
+                      indent: 72,
+                      color: colorScheme.outlineVariant,
+                    ),
+                    _profileItem(
+                      context: context,
+                      icon: Icons.calendar_month_outlined,
+                      accent: const Color(0xFF0EA5E9),
+                      title: 'Tanggal lahir',
+                      value: _displayValue(_birthDate),
+                      isEmpty: _birthDate.trim().isEmpty,
+                      onTap: _editBirthDate,
+                    ),
+                  ],
+                ),
+              ),
+
+              const SizedBox(height: 18),
+
+              // DANGER ZONE DELETE PROFILE
+              Container(
+                decoration: modernCardDecoration(
+                  context,
+                  radius: 20,
+                  borderColor: AppColors.lostAccent.withValues(alpha: 0.25),
+                ),
+                child: InkWell(
+                  onTap: _deleteProfile,
+                  borderRadius: BorderRadius.circular(20),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 18,
+                      vertical: 16,
+                    ),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 42,
+                          height: 42,
+                          decoration: BoxDecoration(
+                            color: AppColors.lostAccent.withValues(alpha: 0.12),
+                            borderRadius: BorderRadius.circular(13),
+                          ),
+                          child: const Icon(
+                            Icons.delete_outline_rounded,
+                            color: AppColors.lostAccent,
+                            size: 22,
+                          ),
                         ),
-                      ),
-                    ],
+                        const SizedBox(width: 14),
+                        const Expanded(
+                          child: Text(
+                            'Hapus profil',
+                            style: TextStyle(
+                              color: AppColors.lostAccent,
+                              fontSize: 15,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                        const Icon(
+                          Icons.chevron_right_rounded,
+                          color: AppColors.lostAccent,
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -404,37 +497,34 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
     );
   }
 
-  // ============================================================
-  // WIDGET ITEM INFORMASI PROFIL
-  // ============================================================
-
   Widget _profileItem({
     required BuildContext context,
     required IconData icon,
+    required Color accent,
     required String title,
     required String value,
+    required bool isEmpty,
     required VoidCallback onTap,
   }) {
     final colorScheme = Theme.of(context).colorScheme;
 
     return InkWell(
       onTap: onTap,
-      child: Container(
-        width: double.infinity,
-        padding: const EdgeInsets.symmetric(
-          horizontal: 28,
-          vertical: 22,
-        ),
+      borderRadius: BorderRadius.circular(20),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
         child: Row(
           children: [
-            Icon(
-              icon,
-              color: colorScheme.primary,
-              size: 30,
+            Container(
+              width: 42,
+              height: 42,
+              decoration: BoxDecoration(
+                color: accent.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(13),
+              ),
+              child: Icon(icon, color: accent, size: 21),
             ),
-
-            const SizedBox(width: 24),
-
+            const SizedBox(width: 14),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -443,28 +533,28 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
                     title,
                     style: TextStyle(
                       color: colorScheme.onSurfaceVariant,
-                      fontSize: 15,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w500,
                     ),
                   ),
-
-                  const SizedBox(height: 5),
-
+                  const SizedBox(height: 3),
                   Text(
                     value,
                     style: TextStyle(
-                      color: colorScheme.onSurface,
-                      fontSize: 17,
-                      fontWeight: FontWeight.w500,
+                      color: isEmpty
+                          ? colorScheme.onSurfaceVariant.withValues(alpha: 0.7)
+                          : colorScheme.onSurface,
+                      fontSize: 15,
+                      fontWeight: isEmpty ? FontWeight.w400 : FontWeight.w600,
                     ),
                   ),
                 ],
               ),
             ),
-
             Icon(
-              Icons.chevron_right_rounded,
+              Icons.edit_outlined,
+              size: 18,
               color: colorScheme.onSurfaceVariant,
-              size: 28,
             ),
           ],
         ),

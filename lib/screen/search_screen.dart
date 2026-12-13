@@ -3,7 +3,8 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'splash_screen.dart';
+import '../theme/app_theme.dart';
+import '../widgets/reclaim_widgets.dart';
 import 'detail_item_screen.dart';
 
 class SearchScreen extends StatefulWidget {
@@ -14,8 +15,7 @@ class SearchScreen extends StatefulWidget {
 }
 
 class _SearchScreenState extends State<SearchScreen> {
-  final TextEditingController _searchController =
-      TextEditingController();
+  final TextEditingController _searchController = TextEditingController();
 
   String _selectedFilter = 'Semua';
   List<Map<String, dynamic>> _userReports = [];
@@ -71,10 +71,6 @@ class _SearchScreenState extends State<SearchScreen> {
     });
   }
 
-  // ============================================================
-  // MEMBACA LAPORAN PENGGUNA
-  // ============================================================
-
   Future<void> _loadUserReports() async {
     final prefs = await SharedPreferences.getInstance();
     final savedReports = prefs.getStringList('user_reports') ?? [];
@@ -112,10 +108,6 @@ class _SearchScreenState extends State<SearchScreen> {
     });
   }
 
-  // ============================================================
-  // FORMAT WAKTU
-  // ============================================================
-
   String _formatRelativeTime(DateTime date) {
     final difference = DateTime.now().difference(date);
 
@@ -147,17 +139,12 @@ class _SearchScreenState extends State<SearchScreen> {
     super.dispose();
   }
 
-  // ============================================================
-  // FILTER PENCARIAN
-  // ============================================================
-
   List<Map<String, dynamic>> get _filteredItems {
     final keyword = _searchController.text.trim().toLowerCase();
 
     return _items.where((item) {
       final name = (item['name'] ?? '').toString().toLowerCase();
-      final location =
-          (item['location'] ?? '').toString().toLowerCase();
+      final location = (item['location'] ?? '').toString().toLowerCase();
       final status = item['status'] ?? '';
 
       final matchesSearch = keyword.isEmpty ||
@@ -165,29 +152,16 @@ class _SearchScreenState extends State<SearchScreen> {
           location.contains(keyword);
 
       final matchesFilter =
-          _selectedFilter == 'Semua' ||
-          status == _selectedFilter;
+          _selectedFilter == 'Semua' || status == _selectedFilter;
 
       return matchesSearch && matchesFilter;
     }).toList();
   }
 
-  // ============================================================
-  // PESAN
-  // ============================================================
-
-  void _showMessage(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        behavior: SnackBarBehavior.floating,
-      ),
-    );
+  int _countForFilter(String filter) {
+    if (filter == 'Semua') return _items.length;
+    return _items.where((e) => e['status'] == filter).length;
   }
-
-  // ============================================================
-  // BUILD HALAMAN
-  // ============================================================
 
   @override
   Widget build(BuildContext context) {
@@ -196,74 +170,70 @@ class _SearchScreenState extends State<SearchScreen> {
 
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-
       appBar: AppBar(
-        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-        elevation: 0,
-        scrolledUnderElevation: 0,
         automaticallyImplyLeading: false,
+        titleSpacing: 20,
         title: Text(
           'Pencarian',
           style: TextStyle(
             color: colorScheme.onSurface,
             fontSize: 23,
-            fontWeight: FontWeight.bold,
+            fontWeight: FontWeight.w800,
+            letterSpacing: -0.4,
           ),
         ),
       ),
-
       body: SafeArea(
         child: Column(
           children: [
             Expanded(
               child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(24, 8, 24, 20),
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     // SEARCH BAR
                     Container(
-                      height: 54,
-                      decoration: BoxDecoration(
-                        color: colorScheme.surfaceContainerHighest,
-                        borderRadius: BorderRadius.circular(17),
-                      ),
+                      decoration: modernCardDecoration(context, radius: 16),
                       child: TextField(
                         controller: _searchController,
                         textInputAction: TextInputAction.search,
                         style: TextStyle(
                           color: colorScheme.onSurface,
+                          fontSize: 15,
                         ),
                         decoration: InputDecoration(
-                          hintText: 'Cari barang...',
+                          hintText: 'Cari nama barang atau lokasi...',
                           hintStyle: TextStyle(
                             color: colorScheme.onSurfaceVariant,
-                            fontSize: 15,
+                            fontSize: 14,
                           ),
                           prefixIcon: const Icon(
-                            Icons.search,
-                            color: primaryBlue,
+                            Icons.search_rounded,
+                            color: AppColors.primaryBlue,
                           ),
                           suffixIcon: _searchController.text.isNotEmpty
                               ? IconButton(
                                   onPressed: _searchController.clear,
                                   icon: Icon(
-                                    Icons.close,
+                                    Icons.close_rounded,
                                     color: colorScheme.onSurfaceVariant,
+                                    size: 20,
                                   ),
                                 )
                               : null,
                           border: InputBorder.none,
                           contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 16,
                             vertical: 16,
                           ),
                         ),
                       ),
                     ),
 
-                    const SizedBox(height: 22),
+                    const SizedBox(height: 16),
 
-                    // FILTER
+                    // FILTER CHIPS
                     SizedBox(
                       height: 42,
                       child: ListView(
@@ -278,25 +248,37 @@ class _SearchScreenState extends State<SearchScreen> {
                       ),
                     ),
 
-                    const SizedBox(height: 25),
+                    const SizedBox(height: 22),
 
-                    // JUDUL HASIL
+                    // HEADER HASIL
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Text(
                           'Hasil Pencarian',
                           style: TextStyle(
-                            fontSize: 19,
-                            fontWeight: FontWeight.bold,
+                            fontSize: 18,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: -0.3,
                             color: colorScheme.onSurface,
                           ),
                         ),
-                        Text(
-                          '${results.length} barang',
-                          style: TextStyle(
-                            fontSize: 13,
-                            color: colorScheme.onSurfaceVariant,
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: colorScheme.surfaceContainerHighest,
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: Text(
+                            '${results.length} barang',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: colorScheme.onSurfaceVariant,
+                            ),
                           ),
                         ),
                       ],
@@ -304,13 +286,12 @@ class _SearchScreenState extends State<SearchScreen> {
 
                     const SizedBox(height: 14),
 
-                    // HASIL PENCARIAN
                     if (results.isEmpty)
                       _emptyResult(context)
                     else
                       ...results.map(
                         (item) => Padding(
-                          padding: const EdgeInsets.only(bottom: 14),
+                          padding: const EdgeInsets.only(bottom: 12),
                           child: _itemCard(item),
                         ),
                       ),
@@ -321,18 +302,17 @@ class _SearchScreenState extends State<SearchScreen> {
           ],
         ),
       ),
-
-      bottomNavigationBar: _bottomNavigationBar(),
+      bottomNavigationBar: ReClaimBottomNav(
+        currentIndex: 1,
+        onReportAdded: _loadUserReports,
+      ),
     );
   }
-
-  // ============================================================
-  // TOMBOL FILTER
-  // ============================================================
 
   Widget _filterButton(String title) {
     final colorScheme = Theme.of(context).colorScheme;
     final isSelected = _selectedFilter == title;
+    final count = _countForFilter(title);
 
     return GestureDetector(
       onTap: () {
@@ -340,242 +320,202 @@ class _SearchScreenState extends State<SearchScreen> {
           _selectedFilter = title;
         });
       },
-      child: Container(
-        padding: const EdgeInsets.symmetric(
-          horizontal: 20,
-          vertical: 10,
-        ),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
         decoration: BoxDecoration(
-          color: isSelected
-              ? primaryBlue
-              : colorScheme.surface,
-          borderRadius: BorderRadius.circular(20),
+          gradient: isSelected ? AppColors.primaryGradient : null,
+          color: isSelected ? null : colorScheme.surface,
+          borderRadius: BorderRadius.circular(999),
           border: Border.all(
             color: isSelected
-                ? primaryBlue
+                ? Colors.transparent
                 : colorScheme.outlineVariant,
           ),
+          boxShadow: isSelected
+              ? [
+                  BoxShadow(
+                    color: AppColors.primaryBlue.withValues(alpha: 0.25),
+                    blurRadius: 10,
+                    offset: const Offset(0, 4),
+                  ),
+                ]
+              : null,
         ),
-        child: Text(
-          title,
-          style: TextStyle(
-            color: isSelected
-                ? Colors.white
-                : colorScheme.onSurfaceVariant,
-            fontSize: 14,
-            fontWeight: FontWeight.w600,
-          ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              title,
+              style: TextStyle(
+                color: isSelected ? Colors.white : colorScheme.onSurface,
+                fontSize: 13.5,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(width: 6),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+              decoration: BoxDecoration(
+                color: isSelected
+                    ? Colors.white.withValues(alpha: 0.22)
+                    : colorScheme.surfaceContainerHighest,
+                borderRadius: BorderRadius.circular(999),
+              ),
+              child: Text(
+                '$count',
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  color: isSelected
+                      ? Colors.white
+                      : colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );
   }
-
-  // ============================================================
-  // KARTU BARANG
-  // ============================================================
 
   Widget _itemCard(Map<String, dynamic> item) {
     final colorScheme = Theme.of(context).colorScheme;
-    final isLost = item['status'] == 'Hilang';
+    final status = (item['status'] ?? 'Hilang').toString();
+    final isLost = status.toLowerCase() == 'hilang';
     final imagePath = item['image']?.toString() ?? '';
     final imageData = item['imageData']?.toString() ?? '';
 
-    return GestureDetector(
-      onTap: () => _showItemDetail(item),
-      child: Container(
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: colorScheme.surface,
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(
-            color: colorScheme.outlineVariant,
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.03),
-              blurRadius: 8,
-              offset: const Offset(0, 3),
-            ),
-          ],
-        ),
-        child: Row(
-          children: [
-            // GAMBAR BARANG
-            ClipRRect(
-              borderRadius: BorderRadius.circular(14),
-              child: SizedBox(
-                width: 78,
-                height: 78,
-                child: imageData.isNotEmpty
-                    ? Image.memory(
-                        base64Decode(imageData),
-                        fit: BoxFit.cover,
-                        errorBuilder: (context, error, stackTrace) =>
-                            _imagePlaceholder(),
-                      )
-                    : imagePath.isNotEmpty
-                        ? Image.asset(
-                            imagePath,
-                            fit: BoxFit.cover,
-                            errorBuilder: (context, error, stackTrace) =>
-                                _imagePlaceholder(),
-                          )
-                        : _imagePlaceholder(),
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: () => _showItemDetail(item),
+        borderRadius: BorderRadius.circular(20),
+        child: Container(
+          padding: const EdgeInsets.all(13),
+          decoration: modernCardDecoration(context, radius: 20),
+          child: Row(
+            children: [
+              ReportImage(
+                imageData: imageData,
+                imagePath: imagePath,
+                isLost: isLost,
+                width: 80,
+                height: 80,
+                borderRadius: 15,
+                iconSize: 30,
               ),
-            ),
-
-            const SizedBox(width: 13),
-
-            // INFORMASI BARANG
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    item['name'] ?? 'Barang',
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.bold,
-                      color: colorScheme.onSurface,
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            item['name'] ?? 'Barang',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 15.5,
+                              fontWeight: FontWeight.w700,
+                              color: colorScheme.onSurface,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        StatusBadge(label: status),
+                      ],
                     ),
-                  ),
-
-                  const SizedBox(height: 6),
-
-                  Row(
-                    children: [
-                      Icon(
-                        Icons.location_on_outlined,
-                        size: 15,
-                        color: colorScheme.onSurfaceVariant,
-                      ),
-                      const SizedBox(width: 4),
-                      Expanded(
-                        child: Text(
-                          item['location'] ?? 'Lokasi tidak tersedia',
-                          overflow: TextOverflow.ellipsis,
+                    const SizedBox(height: 7),
+                    Row(
+                      children: [
+                        Icon(
+                          Icons.location_on_outlined,
+                          size: 14.5,
+                          color: colorScheme.onSurfaceVariant,
+                        ),
+                        const SizedBox(width: 4),
+                        Expanded(
+                          child: Text(
+                            item['location'] ?? 'Lokasi tidak tersedia',
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              color: colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    Row(
+                      children: [
+                        Icon(
+                          Icons.schedule_rounded,
+                          size: 13.5,
+                          color: colorScheme.onSurfaceVariant,
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          item['time'] ?? '',
                           style: TextStyle(
-                            fontSize: 12,
+                            fontSize: 11.5,
                             color: colorScheme.onSurfaceVariant,
                           ),
                         ),
-                      ),
-                    ],
-                  ),
-
-                  const SizedBox(height: 4),
-
-                  Text(
-                    item['time'] ?? '',
-                    style: TextStyle(
-                      fontSize: 11,
-                      color: colorScheme.onSurfaceVariant,
+                      ],
                     ),
-                  ),
-
-                  const SizedBox(height: 7),
-
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 9,
-                      vertical: 5,
-                    ),
-                    decoration: BoxDecoration(
-                      color: isLost
-                          ? const Color(0xFFFFF3E8)
-                          : const Color(0xFFE8F7EE),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Text(
-                      item['status'] ?? 'Tidak diketahui',
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                        color: isLost
-                            ? const Color(0xFFE68A2E)
-                            : const Color(0xFF36A269),
-                      ),
-                    ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
-
-            const SizedBox(width: 4),
-
-            Icon(
-              Icons.chevron_right_rounded,
-              color: colorScheme.onSurfaceVariant,
-            ),
-          ],
+              const SizedBox(width: 6),
+              Icon(
+                Icons.chevron_right_rounded,
+                color: colorScheme.onSurfaceVariant,
+              ),
+            ],
+          ),
         ),
       ),
     );
   }
-
-  // ============================================================
-  // GAMBAR PENGGANTI JIKA FILE TIDAK DITEMUKAN
-  // ============================================================
-
-  Widget _imagePlaceholder() {
-    final colorScheme = Theme.of(context).colorScheme;
-
-    return Container(
-      color: colorScheme.surfaceContainerHighest,
-      alignment: Alignment.center,
-      child: const Icon(
-        Icons.image_outlined,
-        size: 30,
-        color: primaryBlue,
-      ),
-    );
-  }
-
-  // ============================================================
-  // HASIL KOSONG
-  // ============================================================
 
   Widget _emptyResult(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
 
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.symmetric(
-        vertical: 60,
-        horizontal: 20,
-      ),
+      padding: const EdgeInsets.symmetric(vertical: 50, horizontal: 20),
+      decoration: modernCardDecoration(context, radius: 22),
       child: Column(
         children: [
           Container(
-            width: 75,
-            height: 75,
+            width: 74,
+            height: 74,
             decoration: BoxDecoration(
-              color: colorScheme.surfaceContainerHighest,
+              color: AppColors.primaryBlue.withValues(alpha: 0.12),
               shape: BoxShape.circle,
             ),
             child: const Icon(
-              Icons.search_off,
+              Icons.search_off_rounded,
               size: 36,
-              color: primaryBlue,
+              color: AppColors.primaryBlue,
             ),
           ),
-
-          const SizedBox(height: 18),
-
+          const SizedBox(height: 16),
           Text(
             'Barang tidak ditemukan',
             style: TextStyle(
               fontSize: 17,
-              fontWeight: FontWeight.bold,
+              fontWeight: FontWeight.w700,
               color: colorScheme.onSurface,
             ),
           ),
-
           const SizedBox(height: 7),
-
           Text(
-            'Coba gunakan kata kunci lain\n'
-            'atau ubah filter pencarian.',
+            'Coba gunakan kata kunci lain atau ubah filter pencarian.',
             textAlign: TextAlign.center,
             style: TextStyle(
               fontSize: 13,
@@ -588,311 +528,140 @@ class _SearchScreenState extends State<SearchScreen> {
     );
   }
 
-  // ============================================================
-  // DETAIL BARANG (BOTTOM SHEET)
-  // ============================================================
-
   void _showItemDetail(Map<String, dynamic> item) {
     final colorScheme = Theme.of(context).colorScheme;
-
     final imagePath = item['image']?.toString() ?? '';
     final imageData = item['imageData']?.toString() ?? '';
-    final isLost = item['status'] == 'Hilang';
+    final status = (item['status'] ?? 'Tidak diketahui').toString();
+    final isLost = status.toLowerCase() == 'hilang';
 
     showModalBottomSheet(
       context: context,
       backgroundColor: colorScheme.surface,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(
-          top: Radius.circular(25),
-        ),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
       builder: (sheetContext) {
         return SingleChildScrollView(
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(24, 20, 24, 30),
+            padding: const EdgeInsets.fromLTRB(24, 14, 24, 30),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                // GARIS ATAS
                 Container(
-                  width: 45,
+                  width: 44,
                   height: 5,
                   decoration: BoxDecoration(
                     color: colorScheme.outlineVariant,
                     borderRadius: BorderRadius.circular(10),
                   ),
                 ),
-
-                const SizedBox(height: 25),
-
-                // GAMBAR DETAIL BARANG
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(18),
-                  child: SizedBox(
-                    width: 150,
-                    height: 150,
-                    child: imageData.isNotEmpty
-                        ? Image.memory(
-                            base64Decode(imageData),
-                            fit: BoxFit.cover,
-                            errorBuilder: (context, error, stackTrace) =>
-                                _imagePlaceholder(),
-                          )
-                        : imagePath.isNotEmpty
-                            ? Image.asset(
-                                imagePath,
-                                fit: BoxFit.cover,
-                                errorBuilder: (context, error, stackTrace) =>
-                                    _imagePlaceholder(),
-                              )
-                            : _imagePlaceholder(),
+                const SizedBox(height: 22),
+                ReportImage(
+                  imageData: imageData,
+                  imagePath: imagePath,
+                  isLost: isLost,
+                  width: 156,
+                  height: 156,
+                  borderRadius: 22,
+                  iconSize: 48,
+                ),
+                const SizedBox(height: 16),
+                StatusBadge(
+                  label: status,
+                  fontSize: 12.5,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 6,
                   ),
                 ),
-
                 const SizedBox(height: 12),
-
-                // NAMA BARANG
                 Text(
                   item['name'] ?? 'Barang',
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     fontSize: 22,
-                    fontWeight: FontWeight.bold,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.4,
                     color: colorScheme.onSurface,
                   ),
                 ),
-
-                const SizedBox(height: 8),
-
-                // STATUS
-                Text(
-                  item['status'] ?? 'Tidak diketahui',
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                    color: isLost
-                        ? const Color(0xFFE68A2E)
-                        : const Color(0xFF36A269),
+                const SizedBox(height: 14),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 12,
                   ),
-                ),
-
-                const SizedBox(height: 18),
-
-                // LOKASI
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(
-                      Icons.location_on_outlined,
-                      color: colorScheme.onSurfaceVariant,
-                      size: 18,
-                    ),
-                    const SizedBox(width: 5),
-                    Flexible(
-                      child: Text(
-                        item['location'] ?? 'Lokasi tidak tersedia',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          color: colorScheme.onSurfaceVariant,
-                          fontSize: 14,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-
-                const SizedBox(height: 5),
-
-                // WAKTU
-                Text(
-                  item['time'] ?? '',
-                  style: TextStyle(
-                    color: colorScheme.onSurfaceVariant,
-                    fontSize: 13,
+                  decoration: BoxDecoration(
+                    color: colorScheme.surfaceContainerHighest,
+                    borderRadius: BorderRadius.circular(16),
                   ),
-                ),
-
-                const SizedBox(height: 25),
-
-                // TOMBOL LIHAT DETAIL
-                SizedBox(
-                  width: double.infinity,
-                  height: 52,
-                  child: ElevatedButton(
-                    onPressed: () {
-                      // Tutup bottom sheet terlebih dahulu.
-                      Navigator.pop(sheetContext);
-
-                      // Buka halaman detail barang.
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (context) => DetailItemScreen(
-                            item: item,
+                  child: Column(
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const Icon(
+                            Icons.location_on_outlined,
+                            color: AppColors.primaryBlue,
+                            size: 18,
                           ),
-                        ),
-                      );
-                    },
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: primaryBlue,
-                      foregroundColor: Colors.white,
-                      elevation: 0,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16),
+                          const SizedBox(width: 6),
+                          Flexible(
+                            child: Text(
+                              item['location'] ?? 'Lokasi tidak tersedia',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                color: colorScheme.onSurface,
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
-                    ),
-                    child: const Text(
-                      'Lihat Detail',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
+                      const SizedBox(height: 6),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(
+                            Icons.schedule_rounded,
+                            color: colorScheme.onSurfaceVariant,
+                            size: 15,
+                          ),
+                          const SizedBox(width: 5),
+                          Text(
+                            item['time'] ?? '',
+                            style: TextStyle(
+                              color: colorScheme.onSurfaceVariant,
+                              fontSize: 12.5,
+                            ),
+                          ),
+                        ],
                       ),
-                    ),
+                    ],
                   ),
+                ),
+                const SizedBox(height: 22),
+                GradientButton(
+                  label: 'Lihat Detail',
+                  icon: Icons.open_in_new_rounded,
+                  onPressed: () {
+                    Navigator.pop(sheetContext);
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) => DetailItemScreen(item: item),
+                      ),
+                    );
+                  },
                 ),
               ],
             ),
           ),
         );
       },
-    );
-  }
-
-  // ============================================================
-  // BOTTOM NAVIGATION
-  // ============================================================
-
-  Widget _bottomNavigationBar() {
-    final colorScheme = Theme.of(context).colorScheme;
-
-    return Container(
-      decoration: BoxDecoration(
-        color: Theme.of(context).scaffoldBackgroundColor,
-        border: Border(
-          top: BorderSide(
-            color: colorScheme.outlineVariant,
-          ),
-        ),
-      ),
-      child: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: 8,
-            vertical: 8,
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceAround,
-            children: [
-              // BERANDA
-              _navItem(
-                icon: Icons.home_outlined,
-                activeIcon: Icons.home_rounded,
-                label: 'Beranda',
-                selected: false,
-                onTap: () {
-                  Navigator.pushReplacementNamed(context, '/home');
-                },
-              ),
-
-              // PENCARIAN
-              _navItem(
-                icon: Icons.search_outlined,
-                activeIcon: Icons.search_rounded,
-                label: 'Pencarian',
-                selected: true,
-                onTap: () {},
-              ),
-
-              // TAMBAH
-              _navItem(
-                icon: Icons.add_circle_outline_rounded,
-                activeIcon: Icons.add_circle_rounded,
-                label: 'Tambah',
-                selected: false,
-                onTap: () {
-                  Navigator.pushNamed(context, '/add-report').then((_) {
-                    _loadUserReports();
-                  });
-                },
-              ),
-
-              // NOTIFIKASI
-              _navItem(
-                icon: Icons.notifications_none_rounded,
-                activeIcon: Icons.notifications_rounded,
-                label: 'Notifikasi',
-                selected: false,
-                onTap: () {
-                  Navigator.pushReplacementNamed(
-                    context,
-                    '/notification',
-                  );
-                },
-              ),
-
-              // PROFIL
-              _navItem(
-                icon: Icons.person_outline_rounded,
-                activeIcon: Icons.person_rounded,
-                label: 'Profil',
-                selected: false,
-                onTap: () {
-                  Navigator.pushReplacementNamed(context, '/profile');
-                },
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  // ============================================================
-  // ITEM NAVIGASI
-  // ============================================================
-
-  Widget _navItem({
-    required IconData icon,
-    required IconData activeIcon,
-    required String label,
-    required bool selected,
-    required VoidCallback onTap,
-  }) {
-    final colorScheme = Theme.of(context).colorScheme;
-
-    return GestureDetector(
-      onTap: onTap,
-      behavior: HitTestBehavior.opaque,
-      child: SizedBox(
-        width: 65,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              selected ? activeIcon : icon,
-              size: 24,
-              color: selected
-                  ? primaryBlue
-                  : colorScheme.onSurfaceVariant,
-            ),
-            const SizedBox(height: 4),
-            Text(
-              label,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 10,
-                fontWeight:
-                    selected ? FontWeight.w600 : FontWeight.normal,
-                color: selected
-                    ? primaryBlue
-                    : colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }

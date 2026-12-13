@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'splash_screen.dart';
+import '../theme/app_theme.dart';
 import '../theme_controller.dart';
+import '../widgets/reclaim_widgets.dart';
 
 class SettingsScreen extends StatefulWidget {
   final ThemeController themeController;
@@ -34,10 +35,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
     if (!mounted) return;
 
     setState(() {
-      _notificationsEnabled =
-          prefs.getBool('notifications_enabled') ?? true;
-      _name = prefs.getString('user_name') ?? 'Pengguna';
-      _email = prefs.getString('user_email') ?? '-';
+      _notificationsEnabled = prefs.getBool('notifications_enabled') ?? true;
+      _name = (prefs.getString('user_name') ?? '').trim().isNotEmpty
+          ? prefs.getString('user_name')!
+          : 'Pengguna';
+      _email = (prefs.getString('user_email') ?? '').trim().isNotEmpty
+          ? prefs.getString('user_email')!
+          : '-';
       _isLoading = false;
     });
   }
@@ -65,10 +69,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
-  // Menampilkan pilihan tema Terang dan Gelap.
   void _showThemeOptions() {
-    final colorScheme = Theme.of(context).colorScheme;
-
     showDialog(
       context: context,
       builder: (dialogContext) {
@@ -79,52 +80,33 @@ class _SettingsScreenState extends State<SettingsScreen> {
             return AlertDialog(
               title: const Text(
                 'Penampilan Tema',
-                style: TextStyle(
-                  fontWeight: FontWeight.bold,
-                ),
+                style: TextStyle(fontWeight: FontWeight.w800),
               ),
               content: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  RadioListTile<ThemeMode>(
-                    value: ThemeMode.light,
-                    groupValue: selectedTheme,
-                    activeColor: primaryBlue,
-                    contentPadding: EdgeInsets.zero,
-                    title: const Text('Terang'),
-                    subtitle: const Text(
-                      'Gunakan tampilan terang.',
-                    ),
-                    secondary: const Icon(Icons.light_mode_outlined),
-                    onChanged: (value) async {
-                      if (value == null) return;
-
-                      await widget.themeController.setThemeMode(value);
-
-                      if (!mounted) return;
-
-                      setDialogState(() {});
+                  _themeOptionTile(
+                    context: context,
+                    icon: Icons.light_mode_rounded,
+                    title: 'Terang',
+                    subtitle: 'Tampilan cerah dan bersih.',
+                    selected: selectedTheme == ThemeMode.light,
+                    onTap: () async {
+                      await widget.themeController.setThemeMode(ThemeMode.light);
+                      if (!dialogContext.mounted) return;
                       Navigator.pop(dialogContext);
                     },
                   ),
-                  RadioListTile<ThemeMode>(
-                    value: ThemeMode.dark,
-                    groupValue: selectedTheme,
-                    activeColor: primaryBlue,
-                    contentPadding: EdgeInsets.zero,
-                    title: const Text('Gelap'),
-                    subtitle: const Text(
-                      'Gunakan tampilan gelap.',
-                    ),
-                    secondary: const Icon(Icons.dark_mode_outlined),
-                    onChanged: (value) async {
-                      if (value == null) return;
-
-                      await widget.themeController.setThemeMode(value);
-
-                      if (!mounted) return;
-
-                      setDialogState(() {});
+                  const SizedBox(height: 10),
+                  _themeOptionTile(
+                    context: context,
+                    icon: Icons.dark_mode_rounded,
+                    title: 'Gelap',
+                    subtitle: 'Nyaman di mata saat malam hari.',
+                    selected: selectedTheme == ThemeMode.dark,
+                    onTap: () async {
+                      await widget.themeController.setThemeMode(ThemeMode.dark);
+                      if (!dialogContext.mounted) return;
                       Navigator.pop(dialogContext);
                     },
                   ),
@@ -133,18 +115,93 @@ class _SettingsScreenState extends State<SettingsScreen> {
               actions: [
                 TextButton(
                   onPressed: () => Navigator.pop(dialogContext),
-                  child: Text(
-                    'Tutup',
-                    style: TextStyle(
-                      color: colorScheme.primary,
-                    ),
-                  ),
+                  child: const Text('Tutup'),
                 ),
               ],
             );
           },
         );
       },
+    );
+  }
+
+  Widget _themeOptionTile({
+    required BuildContext context,
+    required IconData icon,
+    required String title,
+    required String subtitle,
+    required bool selected,
+    required VoidCallback onTap,
+  }) {
+    final colorScheme = Theme.of(context).colorScheme;
+
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(16),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 160),
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: selected
+              ? AppColors.primaryBlue.withValues(alpha: 0.12)
+              : colorScheme.surfaceContainerHighest.withValues(alpha: 0.55),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: selected ? AppColors.primaryBlue : colorScheme.outlineVariant,
+            width: selected ? 1.6 : 1,
+          ),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                color: selected
+                    ? AppColors.primaryBlue
+                    : colorScheme.surface,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Icon(
+                icon,
+                color: selected ? Colors.white : colorScheme.onSurfaceVariant,
+                size: 20,
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: TextStyle(
+                      fontWeight: FontWeight.w700,
+                      fontSize: 14.5,
+                      color: colorScheme.onSurface,
+                    ),
+                  ),
+                  Text(
+                    subtitle,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Icon(
+              selected
+                  ? Icons.check_circle_rounded
+                  : Icons.radio_button_unchecked_rounded,
+              color: selected
+                  ? AppColors.primaryBlue
+                  : colorScheme.onSurfaceVariant,
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -157,43 +214,71 @@ class _SettingsScreenState extends State<SettingsScreen> {
         return AlertDialog(
           title: const Text(
             'Informasi Akun',
-            style: TextStyle(
-              fontWeight: FontWeight.bold,
-            ),
+            style: TextStyle(fontWeight: FontWeight.w800),
           ),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                'Nama',
-                style: TextStyle(
-                  color: colorScheme.primary,
-                  fontSize: 12,
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: colorScheme.surfaceContainerHighest,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Nama',
+                      style: TextStyle(
+                        color: colorScheme.primary,
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      _name,
+                      style: TextStyle(
+                        color: colorScheme.onSurface,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              const SizedBox(height: 4),
-              Text(
-                _name,
-                style: TextStyle(
-                  color: colorScheme.onSurface,
-                  fontWeight: FontWeight.w600,
+              const SizedBox(height: 10),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: colorScheme.surfaceContainerHighest,
+                  borderRadius: BorderRadius.circular(14),
                 ),
-              ),
-              const SizedBox(height: 16),
-              Text(
-                'Email',
-                style: TextStyle(
-                  color: colorScheme.primary,
-                  fontSize: 12,
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                _email,
-                style: TextStyle(
-                  color: colorScheme.onSurface,
-                  fontWeight: FontWeight.w600,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Email',
+                      style: TextStyle(
+                        color: colorScheme.primary,
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      _email,
+                      style: TextStyle(
+                        color: colorScheme.onSurface,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ],
@@ -231,126 +316,118 @@ class _SettingsScreenState extends State<SettingsScreen> {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    final isDarkMode = Theme.of(context).brightness == Brightness.dark;
-
     final currentThemeName =
         widget.themeController.isDarkMode ? 'Gelap' : 'Terang';
 
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-
       appBar: AppBar(
-        backgroundColor: Theme.of(context).appBarTheme.backgroundColor,
-        elevation: 0,
         automaticallyImplyLeading: false,
-        leading: IconButton(
-          onPressed: () => Navigator.pop(context),
-          icon: Icon(
-            Icons.arrow_back_ios_new,
-            color: colorScheme.onSurface,
-            size: 20,
-          ),
-        ),
+        centerTitle: true,
+        leading: const ModernBackButton(),
         title: Text(
           'Pengaturan',
           style: TextStyle(
             color: colorScheme.onSurface,
-            fontSize: 23,
-            fontWeight: FontWeight.bold,
+            fontSize: 19,
+            fontWeight: FontWeight.w800,
+            letterSpacing: -0.3,
           ),
         ),
       ),
-
       body: SafeArea(
         child: _isLoading
-            ? const Center(
-                child: CircularProgressIndicator(),
-              )
+            ? const Center(child: CircularProgressIndicator())
             : ListView(
-                padding: const EdgeInsets.all(24),
+                padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
                 children: [
-                  Text(
-                    'Preferensi',
-                    style: TextStyle(
-                      color: colorScheme.onSurface,
-                      fontSize: 17,
-                      fontWeight: FontWeight.bold,
+                  _sectionLabel(context, 'Preferensi'),
+                  const SizedBox(height: 10),
+                  Container(
+                    decoration: modernCardDecoration(context, radius: 22),
+                    child: Column(
+                      children: [
+                        _buildSettingTile(
+                          icon: Icons.notifications_none_rounded,
+                          accent: AppColors.primaryBlue,
+                          title: 'Notifikasi',
+                          subtitle: _notificationsEnabled
+                              ? 'Notifikasi aktif'
+                              : 'Notifikasi dimatikan',
+                          trailing: Switch(
+                            value: _notificationsEnabled,
+                            activeThumbColor: Colors.white,
+                            activeTrackColor: AppColors.primaryBlue,
+                            onChanged: _toggleNotifications,
+                          ),
+                          onTap: () =>
+                              _toggleNotifications(!_notificationsEnabled),
+                        ),
+                        Divider(
+                          height: 1,
+                          indent: 72,
+                          color: colorScheme.outlineVariant,
+                        ),
+                        _buildSettingTile(
+                          icon: Icons.palette_outlined,
+                          accent: const Color(0xFF8B5CF6),
+                          title: 'Penampilan Tema',
+                          subtitle: 'Tema saat ini: $currentThemeName',
+                          onTap: _showThemeOptions,
+                        ),
+                      ],
                     ),
                   ),
 
-                  const SizedBox(height: 14),
+                  const SizedBox(height: 24),
 
-                  _buildSettingCard(
-                    icon: Icons.notifications_none_rounded,
-                    title: 'Notifikasi',
-                    subtitle: 'Pengaturan notifikasi aplikasi',
-                    trailing: Switch(
-                      value: _notificationsEnabled,
-                      activeThumbColor: primaryBlue,
-                      onChanged: _toggleNotifications,
-                    ),
-                    onTap: () {
-                      _toggleNotifications(!_notificationsEnabled);
-                    },
-                  ),
-
-                  const SizedBox(height: 12),
-
-                  _buildSettingCard(
-                    icon: Icons.palette_outlined,
-                    title: 'Penampilan Tema',
-                    subtitle: 'Tema saat ini: $currentThemeName',
-                    onTap: _showThemeOptions,
-                  ),
-
-                  const SizedBox(height: 28),
-
-                  Text(
-                    'Akun',
-                    style: TextStyle(
-                      color: colorScheme.onSurface,
-                      fontSize: 17,
-                      fontWeight: FontWeight.bold,
+                  _sectionLabel(context, 'Akun'),
+                  const SizedBox(height: 10),
+                  Container(
+                    decoration: modernCardDecoration(context, radius: 22),
+                    child: _buildSettingTile(
+                      icon: Icons.person_outline_rounded,
+                      accent: AppColors.foundAccent,
+                      title: 'Informasi Akun',
+                      subtitle: 'Lihat nama dan email akun',
+                      onTap: _showAccountInfo,
                     ),
                   ),
 
-                  const SizedBox(height: 14),
+                  const SizedBox(height: 24),
 
-                  _buildSettingCard(
-                    icon: Icons.person_outline_rounded,
-                    title: 'Informasi Akun',
-                    subtitle: 'Lihat nama dan email akun',
-                    onTap: _showAccountInfo,
-                  ),
-
-                  const SizedBox(height: 28),
-
-                  Text(
-                    'Tentang',
-                    style: TextStyle(
-                      color: colorScheme.onSurface,
-                      fontSize: 17,
-                      fontWeight: FontWeight.bold,
+                  _sectionLabel(context, 'Tentang'),
+                  const SizedBox(height: 10),
+                  Container(
+                    decoration: modernCardDecoration(context, radius: 22),
+                    child: _buildSettingTile(
+                      icon: Icons.info_outline_rounded,
+                      accent: const Color(0xFF0EA5E9),
+                      title: 'Tentang ReClaim',
+                      subtitle: 'Informasi aplikasi dan versinya',
+                      onTap: _showAbout,
                     ),
                   ),
 
-                  const SizedBox(height: 14),
-
-                  _buildSettingCard(
-                    icon: Icons.info_outline_rounded,
-                    title: 'Tentang ReClaim',
-                    subtitle: 'Informasi aplikasi dan versinya',
-                    onTap: _showAbout,
-                  ),
-
-                  const SizedBox(height: 30),
+                  const SizedBox(height: 32),
 
                   Center(
-                    child: Text(
-                      'ReClaim v1.0.0',
-                      style: TextStyle(
-                        color: colorScheme.onSurfaceVariant,
-                        fontSize: 12,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 6,
+                      ),
+                      decoration: BoxDecoration(
+                        color: colorScheme.surfaceContainerHighest,
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Text(
+                        'ReClaim v1.0.0',
+                        style: TextStyle(
+                          color: colorScheme.onSurfaceVariant,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ),
                   ),
@@ -360,85 +437,80 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
-  Widget _buildSettingCard({
+  Widget _sectionLabel(BuildContext context, String label) {
+    final colorScheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.only(left: 4),
+      child: Text(
+        label,
+        style: TextStyle(
+          color: colorScheme.onSurface,
+          fontSize: 15.5,
+          fontWeight: FontWeight.w800,
+          letterSpacing: -0.2,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSettingTile({
     required IconData icon,
+    required Color accent,
     required String title,
     required String subtitle,
     Widget? trailing,
     required VoidCallback onTap,
   }) {
     final colorScheme = Theme.of(context).colorScheme;
-    final isDarkMode = Theme.of(context).brightness == Brightness.dark;
 
-    return Material(
-      color: colorScheme.surface,
-      borderRadius: BorderRadius.circular(16),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(16),
-        child: Container(
-          padding: const EdgeInsets.symmetric(
-            horizontal: 15,
-            vertical: 15,
-          ),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(
-              color: colorScheme.outlineVariant,
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(20),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
+        child: Row(
+          children: [
+            Container(
+              width: 42,
+              height: 42,
+              decoration: BoxDecoration(
+                color: accent.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(13),
+              ),
+              child: Icon(icon, color: accent, size: 21),
             ),
-          ),
-          child: Row(
-            children: [
-              Container(
-                width: 43,
-                height: 43,
-                decoration: BoxDecoration(
-                  color: isDarkMode
-                      ? colorScheme.primary.withOpacity(0.15)
-                      : lightBlue,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Icon(
-                  icon,
-                  color: colorScheme.primary,
-                ),
-              ),
-
-              const SizedBox(width: 13),
-
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: TextStyle(
-                        color: colorScheme.onSurface,
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                      ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: TextStyle(
+                      color: colorScheme.onSurface,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
                     ),
-                    const SizedBox(height: 4),
-                    Text(
-                      subtitle,
-                      style: TextStyle(
-                        color: colorScheme.onSurfaceVariant,
-                        fontSize: 11,
-                      ),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    subtitle,
+                    style: TextStyle(
+                      color: colorScheme.onSurfaceVariant,
+                      fontSize: 12,
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
-
-              if (trailing != null)
-                trailing
-              else
-                Icon(
-                  Icons.chevron_right_rounded,
-                  color: colorScheme.onSurfaceVariant,
-                ),
-            ],
-          ),
+            ),
+            if (trailing != null)
+              trailing
+            else
+              Icon(
+                Icons.chevron_right_rounded,
+                color: colorScheme.onSurfaceVariant,
+              ),
+          ],
         ),
       ),
     );

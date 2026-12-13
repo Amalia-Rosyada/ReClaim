@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'splash_screen.dart';
+import '../theme/app_theme.dart';
+import '../widgets/reclaim_widgets.dart';
 import 'auth_background.dart';
 
 class RegisterScreen extends StatefulWidget {
@@ -76,7 +77,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
       await prefs.setString('user_name', name);
       await prefs.setString('user_email', email);
       await prefs.setString('user_password', password);
+      await prefs.setString(
+        'user_uid',
+        'local_${DateTime.now().microsecondsSinceEpoch}',
+      );
       await prefs.setBool('has_account', true);
+      await prefs.setBool('is_logged_in', false);
 
       if (!mounted) return;
 
@@ -90,11 +96,13 @@ class _RegisterScreenState extends State<RegisterScreen> {
     } catch (e) {
       if (!mounted) return;
 
-      setState(() {
-        _isRegistering = false;
-      });
-
-      _showMessage('Terjadi kesalahan saat membuat akun.');
+      _showMessage('Terjadi kesalahan saat membuat akun: $e');
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isRegistering = false;
+        });
+      }
     }
   }
 
@@ -118,193 +126,229 @@ class _RegisterScreenState extends State<RegisterScreen> {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       body: AuthBackground(
         child: SafeArea(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(28, 18, 28, 25),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // TOMBOL KEMBALI
-                IconButton(
-                  onPressed: _isRegistering
-                      ? null
-                      : () {
-                          Navigator.pop(context);
-                        },
-                  icon: Icon(
-                    Icons.arrow_back_ios_new,
-                    color: colorScheme.onSurface,
-                  ),
-                ),
-
-                const SizedBox(height: 8),
-
-                // LOGO
-                Center(
-                  child: Image.asset(
-                    'assets/logo.png',
-                    width: 68,
-                    height: 68,
-                    fit: BoxFit.contain,
-                  ),
-                ),
-
-                const SizedBox(height: 8),
-
-                // NAMA APLIKASI
-                Center(
-                  child: Text(
-                    'ReClaim',
-                    style: TextStyle(
-                      fontSize: 27,
-                      fontWeight: FontWeight.bold,
-                      color: colorScheme.onSurface,
-                    ),
-                  ),
-                ),
-
-                const SizedBox(height: 25),
-
-                // JUDUL
-                Text(
-                  'Daftar Akun',
-                  style: TextStyle(
-                    fontSize: 29,
-                    fontWeight: FontWeight.bold,
-                    color: colorScheme.onSurface,
-                  ),
-                ),
-
-                const SizedBox(height: 8),
-
-                Text(
-                  'Buat akun baru untuk mulai menggunakan ReClaim.',
-                  style: TextStyle(
-                    fontSize: 15,
-                    color: colorScheme.onSurfaceVariant,
-                    height: 1.5,
-                  ),
-                ),
-
-                const SizedBox(height: 25),
-
-                // NAMA LENGKAP
-                _registerInputField(
-                  context: context,
-                  controller: _nameController,
-                  icon: Icons.person_outline,
-                  hint: 'Nama Lengkap',
-                  textCapitalization: TextCapitalization.words,
-                ),
-
-                const SizedBox(height: 15),
-
-                // EMAIL
-                _registerInputField(
-                  context: context,
-                  controller: _emailController,
-                  icon: Icons.email_outlined,
-                  hint: 'Email',
-                  keyboardType: TextInputType.emailAddress,
-                ),
-
-                const SizedBox(height: 15),
-
-                // PASSWORD
-                _registerInputField(
-                  context: context,
-                  controller: _passwordController,
-                  icon: Icons.lock_outline,
-                  hint: 'Password',
-                  obscure: _obscurePassword,
-                  onVisibilityPressed: () {
-                    setState(() {
-                      _obscurePassword = !_obscurePassword;
-                    });
-                  },
-                ),
-
-                const SizedBox(height: 15),
-
-                // KONFIRMASI PASSWORD
-                _registerInputField(
-                  context: context,
-                  controller: _confirmPasswordController,
-                  icon: Icons.lock_outline,
-                  hint: 'Konfirmasi Password',
-                  obscure: _obscureConfirmPassword,
-                  onVisibilityPressed: () {
-                    setState(() {
-                      _obscureConfirmPassword =
-                          !_obscureConfirmPassword;
-                    });
-                  },
-                ),
-
-                const SizedBox(height: 24),
-
-                // TOMBOL DAFTAR
-                _registerMainButton(
-                  title: _isRegistering ? 'Menyimpan...' : 'Daftar',
-                  onPressed: _isRegistering ? null : _register,
-                ),
-
-                const SizedBox(height: 24),
-
-                // PEMISAH
-                _registerOrDivider(context),
-
-                const SizedBox(height: 18),
-
-                // GOOGLE
-                _registerGoogleButton(
-                  context: context,
-                  title: 'Daftar dengan Google',
-                  onPressed: () {
-                    _showMessage(
-                      'Pendaftaran dengan Google belum tersedia.',
-                    );
-                  },
-                ),
-
-                const SizedBox(height: 25),
-
-                // NAVIGASI KE LOGIN
-                Center(
-                  child: Wrap(
-                    alignment: WrapAlignment.center,
-                    children: [
-                      Text(
-                        'Sudah punya akun? ',
-                        style: TextStyle(
-                          color: colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                      GestureDetector(
-                        onTap: _isRegistering
-                            ? null
-                            : () {
-                                Navigator.pushReplacementNamed(
-                                  context,
-                                  '/login',
-                                );
-                              },
-                        child: const Text(
-                          'Masuk',
-                          style: TextStyle(
-                            color: primaryBlue,
-                            fontWeight: FontWeight.bold,
+            padding: const EdgeInsets.fromLTRB(24, 14, 24, 28),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 440),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    // TOP BACK BUTTON & MINI BRAND
+                    Row(
+                      children: [
+                        Material(
+                          color: colorScheme.surface,
+                          borderRadius: BorderRadius.circular(12),
+                          child: InkWell(
+                            onTap: _isRegistering
+                                ? null
+                                : () => Navigator.pop(context),
+                            borderRadius: BorderRadius.circular(12),
+                            child: Container(
+                              width: 42,
+                              height: 42,
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(
+                                  color: colorScheme.outlineVariant,
+                                ),
+                              ),
+                              child: Icon(
+                                Icons.arrow_back_ios_new_rounded,
+                                size: 17,
+                                color: colorScheme.onSurface,
+                              ),
+                            ),
                           ),
                         ),
+                        const Spacer(),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 6,
+                          ),
+                          decoration: BoxDecoration(
+                            color: colorScheme.surface,
+                            borderRadius: BorderRadius.circular(999),
+                            border: Border.all(
+                              color: colorScheme.outlineVariant,
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Image.asset(
+                                'assets/logo.png',
+                                width: 20,
+                                height: 20,
+                                fit: BoxFit.contain,
+                              ),
+                              const SizedBox(width: 7),
+                              Text(
+                                'ReClaim',
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 13.5,
+                                  color: colorScheme.onSurface,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+
+                    const SizedBox(height: 22),
+
+                    // FORM CARD
+                    Container(
+                      padding: const EdgeInsets.all(24),
+                      decoration: modernCardDecoration(
+                        context,
+                        radius: 24,
+                        withShadow: !isDark,
                       ),
-                    ],
-                  ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Buat Akun Baru',
+                            style: TextStyle(
+                              fontSize: 24,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: -0.5,
+                              color: colorScheme.onSurface,
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            'Daftar sekarang untuk mulai melaporkan atau mencari barang.',
+                            style: TextStyle(
+                              fontSize: 13.5,
+                              color: colorScheme.onSurfaceVariant,
+                              height: 1.45,
+                            ),
+                          ),
+                          const SizedBox(height: 22),
+
+                          _registerInputField(
+                            context: context,
+                            controller: _nameController,
+                            icon: Icons.person_outline_rounded,
+                            hint: 'Nama Lengkap',
+                            textCapitalization: TextCapitalization.words,
+                          ),
+                          const SizedBox(height: 14),
+
+                          _registerInputField(
+                            context: context,
+                            controller: _emailController,
+                            icon: Icons.email_outlined,
+                            hint: 'Alamat Email',
+                            keyboardType: TextInputType.emailAddress,
+                          ),
+                          const SizedBox(height: 14),
+
+                          _registerInputField(
+                            context: context,
+                            controller: _passwordController,
+                            icon: Icons.lock_outline_rounded,
+                            hint: 'Password (min. 6 karakter)',
+                            obscure: _obscurePassword,
+                            onVisibilityPressed: () {
+                              setState(() {
+                                _obscurePassword = !_obscurePassword;
+                              });
+                            },
+                          ),
+                          const SizedBox(height: 14),
+
+                          _registerInputField(
+                            context: context,
+                            controller: _confirmPasswordController,
+                            icon: Icons.verified_user_outlined,
+                            hint: 'Konfirmasi Password',
+                            obscure: _obscureConfirmPassword,
+                            onVisibilityPressed: () {
+                              setState(() {
+                                _obscureConfirmPassword =
+                                    !_obscureConfirmPassword;
+                              });
+                            },
+                          ),
+
+                          const SizedBox(height: 22),
+
+                          GradientButton(
+                            label: _isRegistering ? 'Menyimpan...' : 'Daftar',
+                            isLoading: _isRegistering,
+                            onPressed: _isRegistering ? null : _register,
+                          ),
+
+                          const SizedBox(height: 20),
+
+                          _registerOrDivider(context),
+
+                          const SizedBox(height: 18),
+
+                          _registerGoogleButton(
+                            context: context,
+                            title: 'Daftar dengan Google',
+                            onPressed: () {
+                              _showMessage(
+                                'Pendaftaran dengan Google belum tersedia.',
+                              );
+                            },
+                          ),
+                        ],
+                      ),
+                    ),
+
+                    const SizedBox(height: 22),
+
+                    // NAVIGASI KE LOGIN
+                    Center(
+                      child: Wrap(
+                        alignment: WrapAlignment.center,
+                        children: [
+                          Text(
+                            'Sudah punya akun? ',
+                            style: TextStyle(
+                              color: colorScheme.onSurfaceVariant,
+                              fontSize: 14,
+                            ),
+                          ),
+                          GestureDetector(
+                            onTap: _isRegistering
+                                ? null
+                                : () {
+                                    Navigator.pushReplacementNamed(
+                                      context,
+                                      '/login',
+                                    );
+                                  },
+                            child: const Text(
+                              'Masuk',
+                              style: TextStyle(
+                                color: AppColors.primaryBlue,
+                                fontWeight: FontWeight.w700,
+                                fontSize: 14,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
-              ],
+              ),
             ),
           ),
         ),
@@ -312,10 +356,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
     );
   }
 }
-
-// ============================================================
-// INPUT FIELD
-// ============================================================
 
 Widget _registerInputField({
   required BuildContext context,
@@ -334,9 +374,7 @@ Widget _registerInputField({
     obscureText: obscure,
     keyboardType: keyboardType,
     textCapitalization: textCapitalization,
-    style: TextStyle(
-      color: colorScheme.onSurface,
-    ),
+    style: TextStyle(color: colorScheme.onSurface, fontSize: 15),
     decoration: InputDecoration(
       hintText: hint,
       hintStyle: TextStyle(
@@ -346,7 +384,7 @@ Widget _registerInputField({
       prefixIcon: Icon(
         icon,
         color: colorScheme.onSurfaceVariant,
-        size: 21,
+        size: 20,
       ),
       suffixIcon: onVisibilityPressed != null
           ? IconButton(
@@ -356,76 +394,34 @@ Widget _registerInputField({
                     ? Icons.visibility_outlined
                     : Icons.visibility_off_outlined,
                 color: colorScheme.onSurfaceVariant,
-                size: 21,
+                size: 20,
               ),
             )
           : null,
       filled: true,
-      fillColor: colorScheme.surface,
+      fillColor: colorScheme.surfaceContainerHighest.withValues(alpha: 0.65),
       contentPadding: const EdgeInsets.symmetric(
-        horizontal: 18,
-        vertical: 17,
+        horizontal: 16,
+        vertical: 16,
       ),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(16),
-        borderSide: BorderSide(
-          color: colorScheme.outlineVariant,
-        ),
+        borderSide: BorderSide(color: colorScheme.outlineVariant),
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(16),
-        borderSide: BorderSide(
-          color: colorScheme.outlineVariant,
-        ),
+        borderSide: BorderSide(color: colorScheme.outlineVariant),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(16),
         borderSide: const BorderSide(
-          color: primaryBlue,
-          width: 1.5,
+          color: AppColors.primaryBlue,
+          width: 1.6,
         ),
       ),
     ),
   );
 }
-
-// ============================================================
-// TOMBOL DAFTAR
-// ============================================================
-
-Widget _registerMainButton({
-  required String title,
-  required VoidCallback? onPressed,
-}) {
-  return SizedBox(
-    width: double.infinity,
-    height: 54,
-    child: ElevatedButton(
-      onPressed: onPressed,
-      style: ElevatedButton.styleFrom(
-        backgroundColor: primaryBlue,
-        foregroundColor: Colors.white,
-        disabledBackgroundColor: primaryBlue.withValues(alpha: 0.6),
-        disabledForegroundColor: Colors.white,
-        elevation: 0,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-        ),
-      ),
-      child: Text(
-        title,
-        style: const TextStyle(
-          fontSize: 16,
-          fontWeight: FontWeight.bold,
-        ),
-      ),
-    ),
-  );
-}
-
-// ============================================================
-// TOMBOL GOOGLE
-// ============================================================
 
 Widget _registerGoogleButton({
   required BuildContext context,
@@ -436,15 +432,13 @@ Widget _registerGoogleButton({
 
   return SizedBox(
     width: double.infinity,
-    height: 53,
+    height: 52,
     child: OutlinedButton(
       onPressed: onPressed,
       style: OutlinedButton.styleFrom(
         foregroundColor: colorScheme.onSurface,
         backgroundColor: colorScheme.surface,
-        side: BorderSide(
-          color: colorScheme.outlineVariant,
-        ),
+        side: BorderSide(color: colorScheme.outlineVariant),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(16),
         ),
@@ -452,19 +446,28 @@ Widget _registerGoogleButton({
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          const Text(
-            'G',
-            style: TextStyle(
-              fontSize: 21,
-              fontWeight: FontWeight.bold,
-              color: Color(0xFF4285F4),
+          Container(
+            width: 26,
+            height: 26,
+            decoration: BoxDecoration(
+              color: const Color(0xFF4285F4).withValues(alpha: 0.1),
+              shape: BoxShape.circle,
+            ),
+            alignment: Alignment.center,
+            child: const Text(
+              'G',
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w800,
+                color: Color(0xFF4285F4),
+              ),
             ),
           ),
           const SizedBox(width: 10),
           Text(
             title,
             style: const TextStyle(
-              fontSize: 14,
+              fontSize: 14.5,
               fontWeight: FontWeight.w600,
             ),
           ),
@@ -474,33 +477,27 @@ Widget _registerGoogleButton({
   );
 }
 
-// ============================================================
-// PEMISAH
-// ============================================================
-
 Widget _registerOrDivider(BuildContext context) {
   final colorScheme = Theme.of(context).colorScheme;
 
   return Row(
     children: [
       Expanded(
-        child: Divider(
-          color: colorScheme.outlineVariant,
-        ),
+        child: Divider(color: colorScheme.outlineVariant),
       ),
       Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 15),
+        padding: const EdgeInsets.symmetric(horizontal: 14),
         child: Text(
           'atau',
           style: TextStyle(
+            fontSize: 12.5,
+            fontWeight: FontWeight.w500,
             color: colorScheme.onSurfaceVariant,
           ),
         ),
       ),
       Expanded(
-        child: Divider(
-          color: colorScheme.outlineVariant,
-        ),
+        child: Divider(color: colorScheme.outlineVariant),
       ),
     ],
   );

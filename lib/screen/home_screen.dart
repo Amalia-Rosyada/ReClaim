@@ -3,7 +3,9 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'splash_screen.dart';
+import '../theme/app_theme.dart';
+import '../widgets/reclaim_widgets.dart';
+import 'detail_item_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -14,19 +16,22 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   List<Map<String, dynamic>> _reports = [];
+  String _userName = '';
+  String _userCity = '';
   bool _isLoading = true;
 
   @override
   void initState() {
     super.initState();
-    _loadReports();
+    _loadData();
   }
 
-  // MEMBACA LAPORAN YANG TERSIMPAN
-  Future<void> _loadReports() async {
+  Future<void> _loadData() async {
     try {
       final prefs = await SharedPreferences.getInstance();
       final savedReports = prefs.getStringList('user_reports') ?? [];
+      final userName = (prefs.getString('user_name') ?? '').trim();
+      final userCity = (prefs.getString('user_city') ?? '').trim();
 
       final reports = <Map<String, dynamic>>[];
 
@@ -45,11 +50,9 @@ class _HomeScreenState extends State<HomeScreen> {
       // Laporan terbaru ditampilkan terlebih dahulu.
       reports.sort((a, b) {
         final dateA =
-            DateTime.tryParse(a['date']?.toString() ?? '') ??
-                DateTime(2000);
+            DateTime.tryParse(a['date']?.toString() ?? '') ?? DateTime(2000);
         final dateB =
-            DateTime.tryParse(b['date']?.toString() ?? '') ??
-                DateTime(2000);
+            DateTime.tryParse(b['date']?.toString() ?? '') ?? DateTime(2000);
 
         return dateB.compareTo(dateA);
       });
@@ -58,6 +61,8 @@ class _HomeScreenState extends State<HomeScreen> {
 
       setState(() {
         _reports = reports;
+        _userName = userName;
+        _userCity = userCity;
         _isLoading = false;
       });
     } catch (_) {
@@ -72,7 +77,7 @@ class _HomeScreenState extends State<HomeScreen> {
   void _goTo(BuildContext context, String route) {
     Navigator.pushNamed(context, route).then((_) {
       if (mounted) {
-        _loadReports();
+        _loadData();
       }
     });
   }
@@ -110,157 +115,379 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
+    final lostCount =
+        _reports.where((r) => r['type']?.toString() == 'Hilang').length;
+    final foundCount =
+        _reports.where((r) => r['type']?.toString() == 'Ditemukan').length;
 
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-
-      // APP BAR
       appBar: AppBar(
-        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-        elevation: 0,
-        scrolledUnderElevation: 0,
         automaticallyImplyLeading: false,
+        titleSpacing: 20,
         title: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Image.asset(
-              'assets/logo.png',
-              width: 36,
-              height: 36,
-              fit: BoxFit.contain,
+            Container(
+              width: 38,
+              height: 38,
+              padding: const EdgeInsets.all(6),
+              decoration: BoxDecoration(
+                color: colorScheme.surface,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: colorScheme.outlineVariant),
+              ),
+              child: Image.asset(
+                'assets/logo.png',
+                fit: BoxFit.contain,
+              ),
             ),
             const SizedBox(width: 10),
             Text(
               'ReClaim',
               style: TextStyle(
                 color: colorScheme.onSurface,
-                fontSize: 24,
-                fontWeight: FontWeight.bold,
+                fontSize: 22,
+                fontWeight: FontWeight.w800,
+                letterSpacing: -0.5,
               ),
             ),
           ],
         ),
         actions: [
-          IconButton(
-            onPressed: () => _goTo(context, '/notification'),
-            icon: Icon(
-              Icons.notifications_none_rounded,
-              color: colorScheme.onSurface,
+          if (_userCity.isNotEmpty)
+            GestureDetector(
+              onTap: () => _goTo(context, '/location'),
+              child: Container(
+                margin: const EdgeInsets.only(right: 6),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 6,
+                ),
+                decoration: BoxDecoration(
+                  color: colorScheme.surface,
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(color: colorScheme.outlineVariant),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(
+                      Icons.location_on_rounded,
+                      size: 14,
+                      color: AppColors.primaryBlue,
+                    ),
+                    const SizedBox(width: 4),
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 105),
+                      child: Text(
+                        _userCity,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w600,
+                          color: colorScheme.onSurface,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          Padding(
+            padding: const EdgeInsets.only(right: 16),
+            child: Material(
+              color: colorScheme.surface,
+              borderRadius: BorderRadius.circular(12),
+              child: InkWell(
+                onTap: () => Navigator.pushNamedAndRemoveUntil(
+                  context,
+                  '/notification',
+                  (r) => false,
+                ),
+                borderRadius: BorderRadius.circular(12),
+                child: Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: colorScheme.outlineVariant),
+                  ),
+                  child: Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      Icon(
+                        Icons.notifications_none_rounded,
+                        color: colorScheme.onSurface,
+                        size: 21,
+                      ),
+                      Positioned(
+                        top: 9,
+                        right: 10,
+                        child: Container(
+                          width: 7,
+                          height: 7,
+                          decoration: const BoxDecoration(
+                            color: AppColors.primaryBlue,
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
             ),
           ),
-          const SizedBox(width: 8),
         ],
       ),
-
-      // BODY
       body: SafeArea(
         child: RefreshIndicator(
-          onRefresh: _loadReports,
+          onRefresh: _loadData,
+          color: AppColors.primaryBlue,
           child: SingleChildScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
+            padding: const EdgeInsets.fromLTRB(20, 10, 20, 28),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                // GREETING
                 Text(
-                  'Halo, Selamat datang! 👋',
+                  _userName.isNotEmpty
+                      ? 'Halo, $_userName! 👋'
+                      : 'Halo, Selamat datang! 👋',
                   style: TextStyle(
-                    fontSize: 25,
-                    fontWeight: FontWeight.bold,
+                    fontSize: 24,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.5,
                     color: colorScheme.onSurface,
                   ),
                 ),
-
-                const SizedBox(height: 8),
-
+                const SizedBox(height: 6),
                 Text(
-                  'Temukan kembali barang yang hilang '
-                  'atau bantu orang lain menemukan barangnya.',
+                  'Temukan kembali barang yang hilang atau bantu orang lain menemukan barangnya.',
                   style: TextStyle(
-                    fontSize: 14,
+                    fontSize: 13.5,
                     color: colorScheme.onSurfaceVariant,
-                    height: 1.5,
+                    height: 1.45,
                   ),
                 ),
 
-                const SizedBox(height: 22),
+                const SizedBox(height: 18),
 
-                // SEARCH
+                // SEARCH BAR
                 GestureDetector(
                   onTap: () => _goTo(context, '/search'),
                   child: Container(
                     height: 54,
-                    padding: const EdgeInsets.symmetric(horizontal: 18),
-                    decoration: BoxDecoration(
-                      color: colorScheme.surfaceContainerHighest,
-                      borderRadius: BorderRadius.circular(17),
-                    ),
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    decoration: modernCardDecoration(context, radius: 16),
                     child: Row(
                       children: [
-                        const Icon(
-                          Icons.search_rounded,
-                          color: primaryBlue,
+                        Container(
+                          padding: const EdgeInsets.all(7),
+                          decoration: BoxDecoration(
+                            color: AppColors.primaryBlue.withValues(alpha: 0.10),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: const Icon(
+                            Icons.search_rounded,
+                            color: AppColors.primaryBlue,
+                            size: 19,
+                          ),
                         ),
                         const SizedBox(width: 12),
-                        Text(
-                          'Cari barang...',
-                          style: TextStyle(
-                            color: colorScheme.onSurfaceVariant,
-                            fontSize: 15,
+                        Expanded(
+                          child: Text(
+                            'Cari tas, kunci, dompet, dll...',
+                            style: TextStyle(
+                              color: colorScheme.onSurfaceVariant,
+                              fontSize: 14,
+                            ),
                           ),
+                        ),
+                        Icon(
+                          Icons.tune_rounded,
+                          size: 19,
+                          color: colorScheme.onSurfaceVariant,
                         ),
                       ],
                     ),
                   ),
                 ),
 
-                const SizedBox(height: 25),
+                const SizedBox(height: 18),
 
-                // MENU
+                // HERO SUMMARY CARD
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(20),
+                  decoration: BoxDecoration(
+                    gradient: AppColors.primaryGradient,
+                    borderRadius: BorderRadius.circular(22),
+                    boxShadow: [
+                      BoxShadow(
+                        color: AppColors.primaryBlue.withValues(alpha: 0.28),
+                        blurRadius: 20,
+                        offset: const Offset(0, 10),
+                      ),
+                    ],
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 4,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: Colors.white.withValues(alpha: 0.18),
+                                    borderRadius: BorderRadius.circular(999),
+                                  ),
+                                  child: const Text(
+                                    'Lost & Found Hub',
+                                    style: TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(height: 10),
+                                const Text(
+                                  'Ada barang hilang atau ditemukan?',
+                                  style: TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 17.5,
+                                    fontWeight: FontWeight.w800,
+                                    height: 1.25,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Container(
+                            width: 54,
+                            height: 54,
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: 0.16),
+                              borderRadius: BorderRadius.circular(18),
+                            ),
+                            child: const Icon(
+                              Icons.travel_explore_rounded,
+                              color: Colors.white,
+                              size: 30,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 16),
+                      Row(
+                        children: [
+                          _HeroStatChip(
+                            label: 'Hilang',
+                            count: lostCount.toString(),
+                            icon: Icons.search_off_rounded,
+                          ),
+                          const SizedBox(width: 10),
+                          _HeroStatChip(
+                            label: 'Ditemukan',
+                            count: foundCount.toString(),
+                            icon: Icons.inventory_2_outlined,
+                          ),
+                          const Spacer(),
+                          ElevatedButton(
+                            onPressed: () => _goTo(context, '/add-report'),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: Colors.white,
+                              foregroundColor: AppColors.primaryDeep,
+                              elevation: 0,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: 10,
+                              ),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                            ),
+                            child: const Text(
+                              '+ Lapor',
+                              style: TextStyle(
+                                fontWeight: FontWeight.w700,
+                                fontSize: 13,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+
+                const SizedBox(height: 18),
+
+                // QUICK MENU CARDS
                 Row(
                   children: [
                     Expanded(
                       child: _MenuCard(
                         icon: Icons.search_rounded,
+                        accentColor: AppColors.primaryBlue,
                         title: 'Cari Barang',
-                        subtitle: 'Temukan barang',
+                        subtitle: 'Jelajahi daftar barang',
                         onTap: () => _goTo(context, '/search'),
                       ),
                     ),
-                    const SizedBox(width: 14),
+                    const SizedBox(width: 12),
                     Expanded(
                       child: _MenuCard(
-                        icon: Icons.add_rounded,
+                        icon: Icons.add_box_outlined,
+                        accentColor: AppColors.foundAccent,
                         title: 'Tambah Laporan',
-                        subtitle: 'Laporkan barang',
+                        subtitle: 'Buat laporan baru',
                         onTap: () => _goTo(context, '/add-report'),
                       ),
                     ),
                   ],
                 ),
 
-                const SizedBox(height: 28),
+                const SizedBox(height: 26),
 
-                // LAPORAN TERBARU
+                // LAPORAN TERBARU HEADER
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(
                       'Laporan Terbaru',
                       style: TextStyle(
-                        fontSize: 19,
-                        fontWeight: FontWeight.bold,
+                        fontSize: 18.5,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -0.3,
                         color: colorScheme.onSurface,
                       ),
                     ),
-                    TextButton(
+                    TextButton.icon(
                       onPressed: () => _goTo(context, '/search'),
-                      child: const Text(
+                      icon: const Text(
                         'Lihat Semua',
                         style: TextStyle(
-                          color: primaryBlue,
+                          color: AppColors.primaryBlue,
                           fontWeight: FontWeight.w600,
+                          fontSize: 13.5,
                         ),
+                      ),
+                      label: const Icon(
+                        Icons.arrow_forward_rounded,
+                        size: 16,
+                        color: AppColors.primaryBlue,
                       ),
                     ),
                   ],
@@ -271,7 +498,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 if (_isLoading)
                   const Center(
                     child: Padding(
-                      padding: EdgeInsets.all(24),
+                      padding: EdgeInsets.all(32),
                       child: CircularProgressIndicator(),
                     ),
                   )
@@ -285,16 +512,20 @@ class _HomeScreenState extends State<HomeScreen> {
                       padding: const EdgeInsets.only(bottom: 12),
                       child: _ReportCard(
                         title: report['item']?.toString() ?? 'Barang',
-                        location:
-                            report['location']?.toString() ??
-                                'Lokasi tidak tersedia',
-                        time: _formatDate(
-                          report['date']?.toString(),
-                        ),
+                        location: report['location']?.toString() ??
+                            'Lokasi tidak tersedia',
+                        time: _formatDate(report['date']?.toString()),
                         status: type,
-                        description:
-                            report['description']?.toString() ?? '',
+                        description: report['description']?.toString() ?? '',
                         imageData: report['imageData']?.toString() ?? '',
+                        onTap: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => DetailItemScreen(item: report),
+                            ),
+                          );
+                        },
                       ),
                     );
                   }),
@@ -303,99 +534,52 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ),
       ),
-
-      // BOTTOM NAVIGATION
-      bottomNavigationBar: BottomNavigationBar(
+      bottomNavigationBar: ReClaimBottomNav(
         currentIndex: 0,
-        type: BottomNavigationBarType.fixed,
-        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-        selectedItemColor: primaryBlue,
-        unselectedItemColor: colorScheme.onSurfaceVariant,
-        elevation: 10,
-        onTap: (index) {
-          switch (index) {
-            case 0:
-              break;
-            case 1:
-              _goTo(context, '/search');
-              break;
-            case 2:
-              _goTo(context, '/add-report');
-              break;
-            case 3:
-              _goTo(context, '/notification');
-              break;
-            case 4:
-              _goTo(context, '/profile');
-              break;
-          }
-        },
-        items: const [
-          BottomNavigationBarItem(
-            icon: Icon(Icons.home_rounded),
-            label: 'Beranda',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.search_rounded),
-            label: 'Pencarian',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.add_circle_outline_rounded),
-            label: 'Tambah',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.notifications_none_rounded),
-            label: 'Notifikasi',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.person_outline_rounded),
-            label: 'Profil',
-          ),
-        ],
+        onReportAdded: _loadData,
       ),
     );
   }
-
-  // ============================================================
-  // TAMPILAN KETIKA BELUM ADA LAPORAN
-  // ============================================================
 
   Widget _buildEmptyReports(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
 
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.symmetric(
-        vertical: 30,
-        horizontal: 20,
-      ),
-      decoration: BoxDecoration(
-        color: colorScheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(18),
-      ),
+      padding: const EdgeInsets.symmetric(vertical: 34, horizontal: 20),
+      decoration: modernCardDecoration(context, radius: 20),
       child: Column(
         children: [
-          const Icon(
-            Icons.inventory_2_outlined,
-            size: 42,
-            color: primaryBlue,
+          Container(
+            width: 64,
+            height: 64,
+            decoration: BoxDecoration(
+              color: AppColors.primaryBlue.withValues(alpha: 0.12),
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(
+              Icons.inventory_2_outlined,
+              size: 32,
+              color: AppColors.primaryBlue,
+            ),
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 14),
           Text(
             'Belum ada laporan',
             style: TextStyle(
               color: colorScheme.onSurface,
               fontSize: 16,
-              fontWeight: FontWeight.bold,
+              fontWeight: FontWeight.w700,
             ),
           ),
-          const SizedBox(height: 5),
+          const SizedBox(height: 6),
           Text(
-            'Laporan yang kamu buat akan muncul di sini.',
+            'Laporan yang kamu buat akan muncul di sini.\nKetuk "+ Lapor" untuk mulai membuat laporan.',
             textAlign: TextAlign.center,
             style: TextStyle(
               color: colorScheme.onSurfaceVariant,
-              fontSize: 12,
+              fontSize: 12.5,
+              height: 1.5,
             ),
           ),
         ],
@@ -404,18 +588,54 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 }
 
-// ============================================================
-// MENU CARD
-// ============================================================
+class _HeroStatChip extends StatelessWidget {
+  final String label;
+  final String count;
+  final IconData icon;
+
+  const _HeroStatChip({
+    required this.label,
+    required this.count,
+    required this.icon,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.16),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 15, color: Colors.white),
+          const SizedBox(width: 6),
+          Text(
+            '$count $label',
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
 
 class _MenuCard extends StatelessWidget {
   final IconData icon;
+  final Color accentColor;
   final String title;
   final String subtitle;
   final VoidCallback onTap;
 
   const _MenuCard({
     required this.icon,
+    required this.accentColor,
     required this.title,
     required this.subtitle,
     required this.onTap,
@@ -425,57 +645,64 @@ class _MenuCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
 
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: colorScheme.surfaceContainerHighest,
-          borderRadius: BorderRadius.circular(20),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Container(
-              width: 45,
-              height: 45,
-              decoration: BoxDecoration(
-                color: colorScheme.surface,
-                shape: BoxShape.circle,
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(20),
+        child: Container(
+          padding: const EdgeInsets.all(16),
+          decoration: modernCardDecoration(context, radius: 20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(
+                      color: accentColor.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: Icon(
+                      icon,
+                      color: accentColor,
+                      size: 23,
+                    ),
+                  ),
+                  Icon(
+                    Icons.arrow_outward_rounded,
+                    size: 17,
+                    color: colorScheme.onSurfaceVariant,
+                  ),
+                ],
               ),
-              child: Icon(
-                icon,
-                color: primaryBlue,
-                size: 24,
+              const SizedBox(height: 14),
+              Text(
+                title,
+                style: TextStyle(
+                  color: colorScheme.onSurface,
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
-            ),
-            const SizedBox(height: 14),
-            Text(
-              title,
-              style: TextStyle(
-                color: colorScheme.onSurface,
-                fontSize: 15,
-                fontWeight: FontWeight.bold,
+              const SizedBox(height: 3),
+              Text(
+                subtitle,
+                style: TextStyle(
+                  color: colorScheme.onSurfaceVariant,
+                  fontSize: 12,
+                ),
               ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              subtitle,
-              style: TextStyle(
-                color: colorScheme.onSurfaceVariant,
-                fontSize: 12,
-              ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
   }
 }
-
-// ============================================================
-// KARTU LAPORAN
-// ============================================================
 
 class _ReportCard extends StatelessWidget {
   final String title;
@@ -484,6 +711,7 @@ class _ReportCard extends StatelessWidget {
   final String status;
   final String description;
   final String imageData;
+  final VoidCallback onTap;
 
   const _ReportCard({
     required this.title,
@@ -492,130 +720,116 @@ class _ReportCard extends StatelessWidget {
     required this.status,
     required this.description,
     required this.imageData,
+    required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    final bool isLost = status == 'Hilang';
+    final bool isLost = status.toLowerCase() == 'hilang';
 
-    return Container(
-      padding: const EdgeInsets.all(15),
-      decoration: BoxDecoration(
-        color: colorScheme.surface,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(
-          color: colorScheme.outlineVariant,
-        ),
-      ),
-      child: Row(
-        children: [
-          // IKON BARANG
-          Container(
-            width: 65,
-            height: 65,
-            decoration: BoxDecoration(
-              color: colorScheme.surfaceContainerHighest,
-              borderRadius: BorderRadius.circular(15),
-            ),
-            alignment: Alignment.center,
-            child: imageData.isNotEmpty
-                ? ClipRRect(
-                    borderRadius: BorderRadius.circular(15),
-                    child: Image.memory(
-                      base64Decode(imageData),
-                      width: 65,
-                      height: 65,
-                      fit: BoxFit.cover,
-                      errorBuilder: (context, error, stackTrace) => Icon(
-                        isLost
-                            ? Icons.search_off_rounded
-                            : Icons.inventory_2_outlined,
-                        color: primaryBlue,
-                        size: 30,
-                      ),
-                    ),
-                  )
-                : Icon(
-                    isLost
-                        ? Icons.search_off_rounded
-                        : Icons.inventory_2_outlined,
-                    color: primaryBlue,
-                    size: 30,
-                  ),
-          ),
-
-          const SizedBox(width: 14),
-
-          // INFORMASI BARANG
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: TextStyle(
-                    color: colorScheme.onSurface,
-                    fontSize: 15,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                const SizedBox(height: 5),
-                Text(
-                  location,
-                  style: TextStyle(
-                    color: colorScheme.onSurfaceVariant,
-                    fontSize: 12,
-                  ),
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  time,
-                  style: TextStyle(
-                    color: colorScheme.onSurfaceVariant,
-                    fontSize: 11,
-                  ),
-                ),
-                if (description.isNotEmpty) ...[
-                  const SizedBox(height: 5),
-                  Text(
-                    description,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: colorScheme.onSurfaceVariant,
-                      fontSize: 11,
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-
-          const SizedBox(width: 8),
-
-          // STATUS
-          Container(
-            padding: const EdgeInsets.symmetric(
-              horizontal: 10,
-              vertical: 6,
-            ),
-            decoration: BoxDecoration(
-              color: isLost
-                  ? const Color(0xFFFFF1F1)
-                  : const Color(0xFFEFFAF2),
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Text(
-              status,
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.bold,
-                color: isLost ? Colors.red : Colors.green,
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(20),
+        child: Container(
+          padding: const EdgeInsets.all(14),
+          decoration: modernCardDecoration(context, radius: 20),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              ReportImage(
+                imageData: imageData,
+                isLost: isLost,
+                width: 72,
+                height: 72,
+                borderRadius: 15,
+                iconSize: 28,
               ),
-            ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: Text(
+                            title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: colorScheme.onSurface,
+                              fontSize: 15.5,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        StatusBadge(label: status),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    Row(
+                      children: [
+                        Icon(
+                          Icons.location_on_outlined,
+                          size: 14,
+                          color: colorScheme.onSurfaceVariant,
+                        ),
+                        const SizedBox(width: 4),
+                        Expanded(
+                          child: Text(
+                            location,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: colorScheme.onSurfaceVariant,
+                              fontSize: 12.5,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 3),
+                    Row(
+                      children: [
+                        Icon(
+                          Icons.schedule_rounded,
+                          size: 13,
+                          color: colorScheme.onSurfaceVariant,
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          time,
+                          style: TextStyle(
+                            color: colorScheme.onSurfaceVariant,
+                            fontSize: 11.5,
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (description.isNotEmpty) ...[
+                      const SizedBox(height: 6),
+                      Text(
+                        description,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: colorScheme.onSurfaceVariant,
+                          fontSize: 12,
+                          height: 1.35,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }

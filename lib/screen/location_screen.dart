@@ -5,6 +5,9 @@ import 'package:geolocator/geolocator.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../theme/app_theme.dart';
+import '../widgets/reclaim_widgets.dart';
+
 class LocationScreen extends StatefulWidget {
   const LocationScreen({super.key});
 
@@ -13,8 +16,6 @@ class LocationScreen extends StatefulWidget {
 }
 
 class _LocationScreenState extends State<LocationScreen> {
-  static const Color primaryBlue = Color(0xFF3989E8);
-
   List<Map<String, dynamic>> _provinces = [];
   List<Map<String, dynamic>> _cities = [];
 
@@ -39,6 +40,11 @@ class _LocationScreenState extends State<LocationScreen> {
   }
 
   Future<void> _loadProvinces() async {
+    setState(() {
+      _loadingProvinces = true;
+      _error = null;
+    });
+
     try {
       final response = await http.get(
         Uri.parse(
@@ -203,10 +209,6 @@ class _LocationScreenState extends State<LocationScreen> {
     }
   }
 
-  // ============================================================
-  // DEKORASI INPUT
-  // ============================================================
-
   InputDecoration _decoration(
     BuildContext context,
     String label,
@@ -216,12 +218,14 @@ class _LocationScreenState extends State<LocationScreen> {
 
     return InputDecoration(
       labelText: label,
+      labelStyle: TextStyle(color: colorScheme.onSurfaceVariant),
       prefixIcon: Icon(
         icon,
-        color: colorScheme.onSurfaceVariant,
+        color: AppColors.primaryBlue,
+        size: 20,
       ),
       filled: true,
-      fillColor: colorScheme.surface,
+      fillColor: colorScheme.surfaceContainerHighest.withValues(alpha: 0.6),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(15),
         borderSide: BorderSide(color: colorScheme.outlineVariant),
@@ -233,16 +237,12 @@ class _LocationScreenState extends State<LocationScreen> {
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(15),
         borderSide: const BorderSide(
-          color: primaryBlue,
-          width: 1.5,
+          color: AppColors.primaryBlue,
+          width: 1.6,
         ),
       ),
     );
   }
-
-  // ============================================================
-  // BUILD
-  // ============================================================
 
   @override
   Widget build(BuildContext context) {
@@ -251,274 +251,391 @@ class _LocationScreenState extends State<LocationScreen> {
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
-        backgroundColor: colorScheme.surface,
-        foregroundColor: colorScheme.onSurface,
-        elevation: 0,
         automaticallyImplyLeading: false,
         title: Text(
           'Pilih Lokasi',
           style: TextStyle(
             color: colorScheme.onSurface,
-            fontWeight: FontWeight.bold,
+            fontWeight: FontWeight.w800,
+            fontSize: 20,
+            letterSpacing: -0.3,
           ),
         ),
         centerTitle: true,
       ),
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
+          padding: const EdgeInsets.fromLTRB(22, 8, 22, 28),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // ILUSTRASI LOKASI
-              Center(
-                child: Container(
-                  width: 100,
-                  height: 100,
-                  decoration: BoxDecoration(
-                    color: colorScheme.primaryContainer,
-                    borderRadius: BorderRadius.circular(28),
-                  ),
-                  child: Icon(
-                    Icons.location_on_rounded,
-                    size: 55,
-                    color: colorScheme.primary,
-                  ),
-                ),
-              ),
-
-              const SizedBox(height: 24),
-
-              // JUDUL
-              Text(
-                'Di mana lokasi kamu?',
-                style: TextStyle(
-                  fontSize: 25,
-                  fontWeight: FontWeight.bold,
-                  color: colorScheme.onSurface,
-                ),
-              ),
-
-              const SizedBox(height: 8),
-
-              Text(
-                'Pilih wilayah tempat kamu berada untuk '
-                'membantu menemukan barang di sekitar.',
-                style: TextStyle(
-                  fontSize: 15,
-                  color: colorScheme.onSurfaceVariant,
-                ),
-              ),
-
-              const SizedBox(height: 28),
-
-              // PILIH WILAYAH MANUAL
-              Text(
-                'Pilih wilayah secara manual',
-                style: TextStyle(
-                  fontWeight: FontWeight.bold,
-                  color: colorScheme.onSurface,
-                ),
-              ),
-
-              const SizedBox(height: 14),
-
-              if (_loadingProvinces)
-                const Center(
-                  child: CircularProgressIndicator(),
-                )
-              else if (_provinces.isEmpty)
-                OutlinedButton.icon(
-                  onPressed: _loadProvinces,
-                  icon: const Icon(Icons.refresh),
-                  label: const Text('Muat ulang data wilayah'),
-                )
-              else
-                DropdownButtonFormField<String>(
-                  isExpanded: true,
-                  initialValue: _provinceId,
-                  decoration: _decoration(
-                    context,
-                    'Provinsi',
-                    Icons.map_outlined,
-                  ),
-                  hint: const Text('Pilih provinsi'),
-                  items: _provinces.map((province) {
-                    return DropdownMenuItem<String>(
-                      value: province['id'].toString(),
-                      child: Text(province['name'].toString()),
-                    );
-                  }).toList(),
-                  onChanged: (value) {
-                    if (value == null) return;
-
-                    final province = _provinces.firstWhere(
-                      (item) => item['id'].toString() == value,
-                    );
-
-                    setState(() {
-                      _provinceId = value;
-                      _provinceName = province['name'].toString();
-                      _cityName = null;
-                      _latitude = null;
-                      _longitude = null;
-                    });
-
-                    _loadCities(value);
-                  },
-                ),
-
-              const SizedBox(height: 16),
-
-              // PILIH KABUPATEN/KOTA
-              DropdownButtonFormField<String>(
-                isExpanded: true,
-                initialValue: _cityName,
-                decoration: _decoration(
-                  context,
-                  'Kabupaten/Kota',
-                  Icons.location_city_outlined,
-                ),
-                hint: Text(
-                  _provinceId == null
-                      ? 'Pilih provinsi terlebih dahulu'
-                      : 'Pilih kabupaten/kota',
-                ),
-                items: _cities.map((city) {
-                  return DropdownMenuItem<String>(
-                    value: city['name'].toString(),
-                    child: Text(city['name'].toString()),
-                  );
-                }).toList(),
-                onChanged: _provinceId == null || _loadingCities
-                    ? null
-                    : (value) {
-                        setState(() {
-                          _cityName = value;
-                          _latitude = null;
-                          _longitude = null;
-                          _error = null;
-                        });
-                      },
-              ),
-
-              if (_loadingCities) ...[
-                const SizedBox(height: 10),
-                const LinearProgressIndicator(),
-              ],
-
-              const SizedBox(height: 28),
-
-              // PEMISAH
-              Row(
-                children: [
-                  Expanded(
-                    child: Divider(
-                      color: colorScheme.outlineVariant,
+              // HERO HEADER CARD
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(22),
+                decoration: BoxDecoration(
+                  gradient: AppColors.primaryGradient,
+                  borderRadius: BorderRadius.circular(24),
+                  boxShadow: [
+                    BoxShadow(
+                      color: AppColors.primaryBlue.withValues(alpha: 0.25),
+                      blurRadius: 20,
+                      offset: const Offset(0, 10),
                     ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                    child: Text(
-                      'ATAU',
-                      style: TextStyle(
-                        color: colorScheme.onSurfaceVariant,
+                  ],
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 60,
+                      height: 60,
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.18),
+                        borderRadius: BorderRadius.circular(18),
+                      ),
+                      child: const Icon(
+                        Icons.location_on_rounded,
+                        size: 34,
+                        color: Colors.white,
                       ),
                     ),
-                  ),
-                  Expanded(
-                    child: Divider(
-                      color: colorScheme.outlineVariant,
+                    const SizedBox(width: 16),
+                    const Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Di mana lokasi kamu?',
+                            style: TextStyle(
+                              fontSize: 20,
+                              fontWeight: FontWeight.w800,
+                              color: Colors.white,
+                              letterSpacing: -0.3,
+                            ),
+                          ),
+                          SizedBox(height: 5),
+                          Text(
+                            'Atur wilayah agar pencarian barang hilang lebih relevan.',
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: Colors.white70,
+                              height: 1.4,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
 
               const SizedBox(height: 22),
 
-              // TOMBOL GPS
-              OutlinedButton.icon(
-                onPressed: _gettingLocation ? null : _getCurrentLocation,
-                icon: _gettingLocation
-                    ? const SizedBox(
-                        width: 20,
-                        height: 20,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
+              // MANUAL SELECTION CARD
+              Container(
+                padding: const EdgeInsets.all(20),
+                decoration: modernCardDecoration(context, radius: 22),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(8),
+                          decoration: BoxDecoration(
+                            color: AppColors.primaryBlue.withValues(alpha: 0.12),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: const Icon(
+                            Icons.map_outlined,
+                            color: AppColors.primaryBlue,
+                            size: 18,
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Text(
+                          'Pilih Wilayah Secara Manual',
+                          style: TextStyle(
+                            fontSize: 15.5,
+                            fontWeight: FontWeight.w700,
+                            color: colorScheme.onSurface,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 18),
+
+                    if (_loadingProvinces)
+                      const Padding(
+                        padding: EdgeInsets.symmetric(vertical: 16),
+                        child: Center(child: CircularProgressIndicator()),
+                      )
+                    else if (_provinces.isEmpty)
+                      SizedBox(
+                        width: double.infinity,
+                        child: OutlinedButton.icon(
+                          onPressed: _loadProvinces,
+                          icon: const Icon(Icons.refresh_rounded),
+                          label: const Text('Muat ulang data wilayah'),
+                          style: OutlinedButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(vertical: 14),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                          ),
                         ),
                       )
-                    : const Icon(Icons.my_location),
-                label: Text(
-                  _gettingLocation
-                      ? 'Mendeteksi lokasi...'
-                      : 'Gunakan Lokasi Saya (GPS)',
-                ),
-                style: OutlinedButton.styleFrom(
-                  minimumSize: const Size(double.infinity, 54),
-                  foregroundColor: colorScheme.primary,
-                  side: BorderSide(color: colorScheme.primary),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(15),
-                  ),
+                    else
+                      DropdownButtonFormField<String>(
+                        isExpanded: true,
+                        initialValue: _provinceId,
+                        decoration: _decoration(
+                          context,
+                          'Provinsi',
+                          Icons.map_outlined,
+                        ),
+                        hint: const Text('Pilih provinsi'),
+                        items: _provinces.map((province) {
+                          return DropdownMenuItem<String>(
+                            value: province['id'].toString(),
+                            child: Text(province['name'].toString()),
+                          );
+                        }).toList(),
+                        onChanged: (value) {
+                          if (value == null) return;
+
+                          final province = _provinces.firstWhere(
+                            (item) => item['id'].toString() == value,
+                          );
+
+                          setState(() {
+                            _provinceId = value;
+                            _provinceName = province['name'].toString();
+                            _cityName = null;
+                            _latitude = null;
+                            _longitude = null;
+                          });
+
+                          _loadCities(value);
+                        },
+                      ),
+
+                    const SizedBox(height: 14),
+
+                    DropdownButtonFormField<String>(
+                      key: ValueKey('city_$_provinceId'),
+                      isExpanded: true,
+                      initialValue: _cityName,
+                      decoration: _decoration(
+                        context,
+                        'Kabupaten/Kota',
+                        Icons.location_city_outlined,
+                      ),
+                      hint: Text(
+                        _provinceId == null
+                            ? 'Pilih provinsi terlebih dahulu'
+                            : 'Pilih kabupaten/kota',
+                      ),
+                      items: _cities.map((city) {
+                        return DropdownMenuItem<String>(
+                          value: city['name'].toString(),
+                          child: Text(city['name'].toString()),
+                        );
+                      }).toList(),
+                      onChanged: _provinceId == null || _loadingCities
+                          ? null
+                          : (value) {
+                              setState(() {
+                                _cityName = value;
+                                _latitude = null;
+                                _longitude = null;
+                                _error = null;
+                              });
+                            },
+                    ),
+
+                    if (_loadingCities) ...[
+                      const SizedBox(height: 12),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(999),
+                        child: const LinearProgressIndicator(minHeight: 3.5),
+                      ),
+                    ],
+                  ],
                 ),
               ),
 
-              // INFORMASI GPS BERHASIL
-              if (_latitude != null && _longitude != null) ...[
-                const SizedBox(height: 12),
+              const SizedBox(height: 18),
+
+              // GPS CARD
+              Container(
+                padding: const EdgeInsets.all(20),
+                decoration: modernCardDecoration(context, radius: 22),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(8),
+                          decoration: BoxDecoration(
+                            color: AppColors.foundAccent.withValues(alpha: 0.12),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: const Icon(
+                            Icons.my_location_rounded,
+                            color: AppColors.foundAccent,
+                            size: 18,
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Koordinat GPS (Opsional)',
+                                style: TextStyle(
+                                  fontSize: 15.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: colorScheme.onSurface,
+                                ),
+                              ),
+                              Text(
+                                'Deteksi titik lokasi akurat perangkat Anda',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: colorScheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+
+                    OutlinedButton.icon(
+                      onPressed: _gettingLocation ? null : _getCurrentLocation,
+                      icon: _gettingLocation
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.gps_fixed_rounded, size: 20),
+                      label: Text(
+                        _gettingLocation
+                            ? 'Mendeteksi lokasi...'
+                            : 'Gunakan Lokasi Saya (GPS)',
+                        style: const TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size(double.infinity, 50),
+                        foregroundColor: AppColors.primaryBlue,
+                        side: BorderSide(
+                          color: AppColors.primaryBlue.withValues(alpha: 0.45),
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                      ),
+                    ),
+
+                    if (_latitude != null && _longitude != null) ...[
+                      const SizedBox(height: 14),
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: AppColors.foundAccent.withValues(alpha: 0.10),
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(
+                            color: AppColors.foundAccent.withValues(alpha: 0.3),
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            const Icon(
+                              Icons.check_circle_rounded,
+                              color: AppColors.foundAccent,
+                              size: 22,
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const Text(
+                                    'Lokasi GPS berhasil didapatkan',
+                                    style: TextStyle(
+                                      color: AppColors.foundAccent,
+                                      fontWeight: FontWeight.w700,
+                                      fontSize: 13,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 3),
+                                  Text(
+                                    'Lat: ${_latitude!.toStringAsFixed(5)}  •  Long: ${_longitude!.toStringAsFixed(5)}',
+                                    style: TextStyle(
+                                      color: colorScheme.onSurface,
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+
+              if (_error != null) ...[
+                const SizedBox(height: 16),
                 Container(
                   width: double.infinity,
                   padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
-                    color: colorScheme.tertiaryContainer,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Text(
-                    'Lokasi GPS berhasil didapatkan.\n'
-                    'Lat: ${_latitude!.toStringAsFixed(5)}\n'
-                    'Long: ${_longitude!.toStringAsFixed(5)}',
-                    style: TextStyle(
-                      color: colorScheme.onTertiaryContainer,
-                      height: 1.6,
+                    color: AppColors.lostAccent.withValues(alpha: 0.10),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(
+                      color: AppColors.lostAccent.withValues(alpha: 0.3),
                     ),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(
+                        Icons.error_outline_rounded,
+                        color: AppColors.lostAccent,
+                        size: 20,
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          _error!,
+                          style: const TextStyle(
+                            color: AppColors.lostAccent,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ],
 
-              // PESAN ERROR
-              if (_error != null) ...[
-                const SizedBox(height: 14),
-                Text(
-                  _error!,
-                  style: TextStyle(
-                    color: colorScheme.error,
-                  ),
-                ),
-              ],
+              const SizedBox(height: 24),
 
-              const SizedBox(height: 28),
-
-              // TOMBOL LANJUTKAN
-              SizedBox(
-                width: double.infinity,
-                height: 54,
-                child: ElevatedButton(
-                  onPressed: _saving ? null : _continueToHome,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: primaryBlue,
-                    foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(15),
-                    ),
-                  ),
-                  child: Text(
-                    _saving ? 'Menyimpan...' : 'Lanjutkan ke Beranda',
-                    style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ),
+              GradientButton(
+                label: _saving ? 'Menyimpan...' : 'Lanjutkan ke Beranda',
+                isLoading: _saving,
+                icon: Icons.arrow_forward_rounded,
+                onPressed: _saving ? null : _continueToHome,
               ),
             ],
           ),
